@@ -1,0 +1,2443 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="aurora">
+  <title>Task 2｜程序同步模擬器 — Process Synchronization Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Aurora dark palette */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Semantic & focus */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+
+      /* Fonts */
+      --font-headline: 'Noto Sans TC', 'Instrument Sans', sans-serif;
+      --font-body: 'Noto Sans TC', 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans TC', monospace;
+
+      /* Radii */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 38%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 14%, transparent);
+      --amber-border: color-mix(in srgb, var(--data-3) 40%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 42%, transparent);
+      --coral-tint: color-mix(in srgb, var(--data-4) 14%, transparent);
+      --coral-border: color-mix(in srgb, var(--data-4) 40%, transparent);
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+    button, input, select, textarea { font-family: inherit; }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1280px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Top navigation bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      color: var(--primary);
+      text-decoration: none;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--surface-container-low);
+      min-height: 44px;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .back-link:hover {
+      background: var(--surface-container-high);
+      border-color: var(--cyan-border);
+      text-decoration: underline;
+    }
+    .anchor-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+    .anchor-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      color: var(--on-surface-variant);
+      text-decoration: none;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      min-height: 44px;
+      transition: color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .anchor-link:hover {
+      color: var(--primary);
+      background: var(--surface-container);
+    }
+
+    /* Page header */
+    .page-header {
+      display: grid;
+      gap: var(--space-sm);
+      padding-top: var(--space-xs);
+    }
+    .page-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+    .page-lede {
+      margin: 0;
+      max-width: 72ch;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+    }
+    .mono-code {
+      font-family: var(--font-label);
+      color: var(--primary);
+      background: var(--surface-container);
+      border: var(--hairline);
+      border-radius: var(--space-xs);
+      padding: 1px var(--space-xs);
+      font-size: 0.9em;
+    }
+
+    /* Aurora Panels & Wells */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+    .section-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      line-height: 1.2;
+      color: var(--on-surface);
+    }
+    .section-subtitle {
+      margin: 0;
+      font-size: var(--label-size);
+      font-family: var(--font-label);
+      color: var(--on-surface-variant);
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+    }
+    .data-label-en {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: transparent;
+      color: var(--on-surface);
+      font-size: var(--body-size);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  opacity var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+      border-color: var(--on-primary-container);
+      color: var(--on-primary);
+    }
+    .btn-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--sage-border);
+    }
+    .btn-sage:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--tertiary) 22%, transparent);
+      border-color: var(--tertiary);
+    }
+    .btn-amber {
+      background: var(--amber-tint);
+      color: var(--data-3);
+      border-color: var(--amber-border);
+    }
+    .btn-amber:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--data-3) 22%, transparent);
+      border-color: var(--data-3);
+    }
+    .btn-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+    .btn-error:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--error) 22%, transparent);
+      border-color: var(--error);
+    }
+    .btn-sm {
+      min-height: 38px;
+      padding: var(--space-xs) var(--space-sm);
+      font-size: var(--label-size);
+    }
+
+    /* Status chips */
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      border-radius: var(--rounded);
+      padding: 2px var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .chip-sage {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--sage-border);
+    }
+    .chip-cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border-color: var(--cyan-border);
+    }
+    .chip-amber {
+      background: var(--amber-tint);
+      color: var(--data-3);
+      border-color: var(--amber-border);
+    }
+    .chip-error {
+      background: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+    .chip-muted {
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      border-color: var(--outline-variant);
+    }
+
+    /* Controls & Inputs */
+    .controls-panel {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+    .preset-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-right: var(--space-xs);
+    }
+    .params-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+    .field {
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .field label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .input-box, .select-box {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      color: var(--on-surface);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+    .select-box {
+      padding-right: var(--space-xl);
+    }
+    .input-box:focus, .select-box:focus {
+      border-color: var(--primary);
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: 3px;
+      gap: 3px;
+      min-height: 44px;
+    }
+    .seg-btn {
+      border: none;
+      border-radius: calc(var(--rounded) - 2px);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      cursor: pointer;
+      padding: var(--space-xs) var(--space-sm);
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .seg-btn[aria-pressed="true"] {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .seg-btn.is-danger[aria-pressed="true"] {
+      background: var(--error-tint);
+      color: var(--error);
+    }
+
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-top: var(--space-sm);
+      border-top: var(--hairline);
+    }
+    .playback-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      align-items: center;
+    }
+
+    /* Main Asymmetric Workbench Grid */
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    /* Metric strip */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .metric-tile {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-xs);
+      transition: border-color var(--dur-short) var(--ease-out);
+    }
+    .metric-tile.is-alert {
+      border-color: var(--error-border);
+      background: color-mix(in srgb, var(--error) 6%, var(--background));
+    }
+    .metric-tile.is-ok {
+      border-color: var(--sage-border);
+    }
+    .metric-value {
+      font-family: 'Instrument Sans', var(--font-headline);
+      font-size: clamp(1.65rem, 1.3rem + 1vw, 2.25rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.05;
+      color: var(--on-surface);
+    }
+    .metric-sub {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Schematic Stage */
+    .schematic-stage {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-md);
+    }
+    .schematic-svg-wrap {
+      width: 100%;
+      overflow: hidden;
+    }
+    .schematic-svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .svg-box {
+      fill: var(--surface-container);
+      stroke: var(--outline-variant);
+      stroke-width: 1.25;
+    }
+    .svg-box-active-cyan {
+      fill: var(--primary-container);
+      stroke: var(--primary);
+      stroke-width: 1.75;
+    }
+    .svg-box-active-amber {
+      fill: var(--amber-tint);
+      stroke: var(--data-3);
+      stroke-width: 1.75;
+    }
+    .svg-box-active-error {
+      fill: var(--error-tint);
+      stroke: var(--error);
+      stroke-width: 1.75;
+    }
+    .svg-box-active-sage {
+      fill: var(--sage-tint);
+      stroke: var(--tertiary);
+      stroke-width: 1.75;
+    }
+    .svg-label {
+      fill: var(--on-surface-variant);
+      font-family: var(--font-label);
+      font-size: 11px;
+    }
+    .svg-title {
+      fill: var(--on-surface);
+      font-family: var(--font-headline);
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .svg-val {
+      fill: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: 20px;
+      font-weight: 600;
+    }
+    .svg-bus {
+      stroke: var(--outline);
+      stroke-width: 1.5;
+      fill: none;
+      stroke-dasharray: 4 4;
+    }
+    .svg-bus-hot-cyan {
+      stroke: var(--primary);
+      stroke-width: 2.5;
+      fill: none;
+      stroke-dasharray: none;
+    }
+    .svg-bus-hot-error {
+      stroke: var(--error);
+      stroke-width: 2.5;
+      fill: none;
+      stroke-dasharray: none;
+    }
+    .svg-bus-hot-amber {
+      stroke: var(--data-3);
+      stroke-width: 2.5;
+      fill: none;
+      stroke-dasharray: none;
+    }
+
+    /* Wait Queue Visual Strip */
+    .queue-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+    }
+    .queue-slots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .queue-node {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--amber-tint);
+      border: 1px solid var(--amber-border);
+      color: var(--data-3);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+    }
+    .queue-empty {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Diagnosis Banner */
+    .diagnosis-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--surface-container-low);
+      font-size: var(--body-size);
+    }
+    .diagnosis-banner.is-info {
+      border-color: var(--cyan-border);
+      background: var(--cyan-tint);
+    }
+    .diagnosis-banner.is-ok {
+      border-color: var(--sage-border);
+      background: var(--sage-tint);
+    }
+    .diagnosis-banner.is-warn {
+      border-color: var(--amber-border);
+      background: var(--amber-tint);
+    }
+    .diagnosis-banner.is-error {
+      border-color: var(--error-border);
+      background: var(--error-tint);
+    }
+
+    /* Thread Column & Cards */
+    .threads-col {
+      display: grid;
+      gap: var(--space-md);
+    }
+    .thread-card {
+      container-type: inline-size;
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+      transition: border-color var(--dur-short) var(--ease-out);
+    }
+    @container (max-width: 340px) {
+      .thread-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+    .thread-card.is-critical {
+      border-color: var(--cyan-border);
+    }
+    .thread-card.is-blocked {
+      border-color: var(--amber-border);
+    }
+    .thread-card.is-done {
+      border-color: var(--sage-border);
+    }
+    .thread-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+    .thread-title {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+    }
+    .thread-reg-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+    }
+    .reg-value {
+      font-family: var(--font-label);
+      font-size: 1.25rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+    }
+    .reg-value.is-stale {
+      color: var(--data-3);
+    }
+    .inst-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 4px;
+    }
+    .inst-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: 6px var(--space-sm);
+      border-radius: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      background: var(--background);
+      border: 1px solid transparent;
+    }
+    .inst-item.is-next {
+      color: var(--on-surface);
+      border-color: var(--cyan-border);
+      background: var(--cyan-tint);
+    }
+    .inst-item.is-blocked {
+      color: var(--data-3);
+      border-color: var(--amber-border);
+      background: var(--amber-tint);
+    }
+    .inst-item.is-done {
+      color: var(--tertiary);
+      opacity: 0.78;
+    }
+
+    /* Comparison & Trace Table */
+    .comparison-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--label-size);
+    }
+    .data-table th {
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+      border-bottom: var(--hairline);
+      white-space: nowrap;
+    }
+    .data-table td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      vertical-align: middle;
+      color: var(--on-surface);
+    }
+    .data-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+    .data-table tbody tr:hover {
+      background: var(--surface-container-low);
+    }
+    .num-cell {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .data-table th.num-cell {
+      text-align: right;
+    }
+
+    /* Producer-Consumer Creative Lab */
+    .pc-layout {
+      display: grid;
+      gap: var(--space-lg);
+    }
+    .pc-top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: end;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+    .pc-sems-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: var(--space-md);
+    }
+    .buffer-slots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+      gap: var(--space-sm);
+    }
+    .buffer-slot {
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: var(--space-md) var(--space-sm);
+      display: grid;
+      gap: var(--space-xs);
+      text-align: center;
+      transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+    .buffer-slot.is-filled {
+      border-color: var(--cyan-border);
+      background: var(--cyan-tint);
+    }
+    .buffer-slot.is-corrupt {
+      border-color: var(--error-border);
+      background: var(--error-tint);
+    }
+    .slot-ptrs {
+      display: flex;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 20px;
+    }
+
+    .footer-note {
+      border-top: var(--hairline);
+      padding-top: var(--space-md);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      color: var(--on-surface-variant);
+      font-size: var(--label-size);
+      font-family: var(--font-label);
+    }
+
+    @media (max-width: 960px) {
+      .workbench-grid, .comparison-grid {
+        grid-template-columns: 1fr;
+      }
+      .metrics-grid {
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-md);
+      }
+      .panel {
+        padding: var(--space-md);
+      }
+      .params-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <!-- Topbar Navigation -->
+    <nav class="topbar" aria-label="頁面導覽">
+      <a href="../index.html" class="back-link">
+        <i data-lucide="arrow-left" width="16" height="16" aria-hidden="true"></i>
+        <span>返回首頁｜OS Lab</span>
+      </a>
+      <div class="anchor-nav">
+        <a href="#sec-controls" class="anchor-link">參數與情境</a>
+        <a href="#sec-workbench" class="anchor-link">關鍵區間模擬</a>
+        <a href="#sec-trace" class="anchor-link">執行軌跡紀錄</a>
+        <a href="#sec-pc-lab" class="anchor-link">Producer–Consumer</a>
+      </div>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="page-header">
+      <h1 class="page-title">Task 2｜程序同步模擬器（Process Synchronization）</h1>
+      <p class="page-lede">
+        控制多執行緒逐步執行 <span class="mono-code">LOAD</span>、<span class="mono-code">ADD</span>、<span class="mono-code">STORE</span>，觀察共享記憶體變數 <span class="mono-code">counter</span> 在無鎖交錯下如何發生 <strong>Lost Update</strong>，並透過 <strong>Mutex 互斥鎖與等待佇列</strong> 驗證關鍵區間（Critical Section）的原子性保護。
+      </p>
+    </header>
+
+    <!-- Section 1: Controls & Presets -->
+    <section id="sec-controls" class="panel controls-panel" aria-label="實驗控制與情境預設">
+      <div class="preset-row">
+        <span class="preset-label">一鍵實驗預設：</span>
+        <button type="button" class="btn btn-error btn-sm" onclick="loadPreset('lost_update')">
+          <i data-lucide="alert-triangle" width="15" height="15" aria-hidden="true"></i>
+          情境 A：重現 Lost Update（無鎖 0 → 1）
+        </button>
+        <button type="button" class="btn btn-sage btn-sm" onclick="loadPreset('mutex_verify')">
+          <i data-lucide="lock" width="15" height="15" aria-hidden="true"></i>
+          情境 B：Mutex 同步驗證（有鎖 0 → 2）
+        </button>
+        <button type="button" class="btn btn-amber btn-sm" onclick="loadPreset('three_threads_mutex')">
+          <i data-lucide="layers" width="15" height="15" aria-hidden="true"></i>
+          情境 C：三執行緒佇列排隊（0 → 3）
+        </button>
+      </div>
+
+      <div class="params-grid">
+        <div class="field">
+          <label for="mode-toggle-nolock">同步保護機制（Sync Mode）</label>
+          <div class="segmented" role="group" aria-label="同步保護機制">
+            <button type="button" id="mode-toggle-nolock" class="seg-btn is-danger" aria-pressed="true" onclick="setSyncMode('nolock')">無鎖（No Lock）</button>
+            <button type="button" id="mode-toggle-mutex" class="seg-btn" aria-pressed="false" onclick="setSyncMode('mutex')">Mutex 互斥鎖</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="select-thread-count">執行緒數量（Threads）</label>
+          <select id="select-thread-count" class="select-box" onchange="updateParamThreadCount(this.value)">
+            <option value="2">2 Threads（T1, T2）</option>
+            <option value="3">3 Threads（T1, T2, T3）</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="input-init-counter">counter 初值（0–100）</label>
+          <input type="number" id="input-init-counter" class="input-box" min="0" max="100" value="0" onchange="updateParamInitial(this.value)">
+        </div>
+
+        <div class="field">
+          <label for="input-delta">每次增量 delta（1–10）</label>
+          <input type="number" id="input-delta" class="input-box" min="1" max="10" value="1" onchange="updateParamDelta(this.value)">
+        </div>
+
+        <div class="field">
+          <label for="select-speed">自動播放間隔</label>
+          <select id="select-speed" class="select-box" onchange="updatePlaySpeed(this.value)">
+            <option value="900">慢速教學（900 ms）</option>
+            <option value="550" selected>標準節奏（550 ms）</option>
+            <option value="250">快速執行（250 ms）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <div class="playback-group">
+          <button type="button" id="btn-autoplay" class="btn btn-primary" onclick="toggleAutoPlay()">
+            <i data-lucide="play" width="16" height="16" aria-hidden="true"></i>
+            <span id="btn-autoplay-label">自動播放預設腳本</span>
+          </button>
+          <button type="button" id="btn-random-step" class="btn" onclick="stepRandomThread()">
+            <i data-lucide="zap" width="16" height="16" aria-hidden="true"></i>
+            隨機交錯一步
+          </button>
+          <button type="button" id="btn-undo" class="btn" onclick="undoLastStep()" disabled>
+            <i data-lucide="skip-back" width="16" height="16" aria-hidden="true"></i>
+            退回上一步
+          </button>
+        </div>
+        <div class="playback-group">
+          <span id="preset-status-note" class="data-label"></span>
+          <button type="button" class="btn" onclick="resetSimulation()">
+            <i data-lucide="rotate-ccw" width="16" height="16" aria-hidden="true"></i>
+            重置本輪模擬
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Core Synchronization Workbench -->
+    <section id="sec-workbench" class="workbench-grid" aria-label="核心同步模擬工作台">
+      <!-- Left: Shared Memory, Mutex Owner & Hardware Bus Stage -->
+      <div class="panel">
+        <div class="section-header">
+          <h2 class="section-title">共享記憶體與互斥鎖狀態舞台</h2>
+          <span id="mode-indicator-chip" class="status-chip chip-error">無鎖模式｜Race Condition 可能發生</span>
+        </div>
+
+        <div class="metrics-grid">
+          <div id="tile-counter" class="metric-tile">
+            <span class="data-label">共享變數 counter</span>
+            <div id="val-counter" class="metric-value">0</div>
+            <span id="sub-counter" class="metric-sub">初值 0｜尚未寫入</span>
+          </div>
+
+          <div id="tile-expected" class="metric-tile">
+            <span class="data-label">預期最終值（Expected）</span>
+            <div id="val-expected" class="metric-value">2</div>
+            <span id="sub-expected" class="metric-sub">0 + 2 × 1 = 2</span>
+          </div>
+
+          <div id="tile-mutex" class="metric-tile">
+            <span class="data-label">Mutex 鎖持有者</span>
+            <div id="val-mutex-owner" class="metric-value">DISABLED</div>
+            <span id="sub-mutex-state" class="metric-sub">已執行 0 步｜佇列 0 人</span>
+          </div>
+        </div>
+
+        <!-- SVG Kernel & Bus Schematic -->
+        <div class="schematic-stage">
+          <div class="schematic-svg-wrap">
+            <svg id="sync-schematic-svg" class="schematic-svg" viewBox="0 0 680 270" role="img" aria-label="多執行緒、共享記憶體 counter 與 Mutex 互斥鎖資料匯流排示意圖">
+              <!-- Thread 1 CPU Node -->
+              <rect id="svg-node-t1" class="svg-box" x="16" y="18" width="150" height="70" rx="8"></rect>
+              <text class="svg-title" x="30" y="42">Thread 1 (T1)</text>
+              <text id="svg-t1-reg" class="svg-label" x="30" y="62">Reg R1 = -</text>
+              <text id="svg-t1-state" class="svg-label" x="30" y="78">READY</text>
+
+              <!-- Thread 2 CPU Node -->
+              <rect id="svg-node-t2" class="svg-box" x="16" y="102" width="150" height="70" rx="8"></rect>
+              <text class="svg-title" x="30" y="126">Thread 2 (T2)</text>
+              <text id="svg-t2-reg" class="svg-label" x="30" y="146">Reg R2 = -</text>
+              <text id="svg-t2-state" class="svg-label" x="30" y="162">READY</text>
+
+              <!-- Thread 3 CPU Node (hidden when 2 threads) -->
+              <g id="svg-group-t3" style="display: none;">
+                <rect id="svg-node-t3" class="svg-box" x="16" y="186" width="150" height="70" rx="8"></rect>
+                <text class="svg-title" x="30" y="210">Thread 3 (T3)</text>
+                <text id="svg-t3-reg" class="svg-label" x="30" y="230">Reg R3 = -</text>
+                <text id="svg-t3-state" class="svg-label" x="30" y="246">READY</text>
+              </g>
+
+              <!-- Bus lines to Mutex & Shared Memory -->
+              <path id="svg-bus-t1-mem" class="svg-bus" d="M 166 53 L 468 68"></path>
+              <path id="svg-bus-t2-mem" class="svg-bus" d="M 166 137 L 468 82"></path>
+              <path id="svg-bus-t3-mem" class="svg-bus" d="M 166 221 L 468 96" style="display: none;"></path>
+
+              <path id="svg-bus-t1-lock" class="svg-bus" d="M 166 64 L 265 182"></path>
+              <path id="svg-bus-t2-lock" class="svg-bus" d="M 166 148 L 265 196"></path>
+              <path id="svg-bus-t3-lock" class="svg-bus" d="M 166 228 L 265 210" style="display: none;"></path>
+
+              <!-- Kernel Mutex Lock Box -->
+              <rect id="svg-node-mutex" class="svg-box" x="265" y="162" width="175" height="90" rx="8"></rect>
+              <text class="svg-title" x="280" y="185">Kernel Mutex 鎖閘門</text>
+              <text id="svg-mutex-status" class="svg-val" x="280" y="214">BYPASSED</text>
+              <text id="svg-mutex-owner" class="svg-label" x="280" y="236">無鎖模式：直接放行</text>
+
+              <!-- Shared Memory Counter Box -->
+              <rect id="svg-node-memory" class="svg-box" x="468" y="24" width="196" height="110" rx="8"></rect>
+              <text class="svg-title" x="484" y="48">Shared Memory</text>
+              <text class="svg-label" x="484" y="66">全域變數 counter</text>
+              <text id="svg-mem-counter" class="svg-val" x="484" y="98">0</text>
+              <text id="svg-mem-writer" class="svg-label" x="484" y="120">最後寫入：初值</text>
+
+              <!-- Critical Section Gate Indicator -->
+              <rect id="svg-node-cs" class="svg-box" x="468" y="162" width="196" height="90" rx="8"></rect>
+              <text class="svg-title" x="484" y="186">關鍵區間占用數</text>
+              <text id="svg-cs-count" class="svg-val" x="484" y="216">0</text>
+              <text id="svg-cs-note" class="svg-label" x="484" y="238">目前同時進入執行緒：0</text>
+            </svg>
+          </div>
+
+          <!-- Waiting Queue Visual Strip -->
+          <div class="queue-strip">
+            <span class="data-label">Mutex 等待佇列（Wait Queue / FIFO）：</span>
+            <div id="wait-queue-slots" class="queue-slots">
+              <span class="queue-empty">[ 佇列為空 — 無執行緒阻塞 ]</span>
+            </div>
+          </div>
+
+          <!-- Live Kernel Diagnosis -->
+          <div id="diagnosis-banner" class="diagnosis-banner is-info" role="status" aria-live="polite">
+            <i data-lucide="cpu" width="18" height="18" aria-hidden="true"></i>
+            <div id="diagnosis-text">
+              準備就緒：請點選右側任一執行緒的「單步執行」按鈕，或使用上方「一鍵實驗預設」重現 Lost Update 與 Mutex 同步保護。
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Thread Control Cards -->
+      <div id="threads-container" class="threads-col" aria-label="執行緒控制面板">
+        <!-- Populated dynamically by JS -->
+      </div>
+    </section>
+
+    <!-- Section 3: Comparison & Execution Trace -->
+    <section id="sec-trace" class="comparison-grid" aria-label="實驗結果對照與執行軌跡">
+      <!-- Recorded Run Comparisons -->
+      <div class="panel">
+        <div class="section-header">
+          <h2 class="section-title">實測結果對照紀錄</h2>
+          <button type="button" class="btn btn-sm" onclick="clearRecordedRuns()">清除對照紀錄</button>
+        </div>
+        <p class="data-label" style="margin-top: 0; margin-bottom: var(--space-md);">
+          每當所有執行緒完成執行時，系統會自動收錄本輪結果，方便直接比對「無鎖」與「Mutex」的差異。
+        </p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>模式</th>
+                <th class="num-cell">Threads</th>
+                <th class="num-cell">預期</th>
+                <th class="num-cell">實際</th>
+                <th>判定結果</th>
+              </tr>
+            </thead>
+            <tbody id="runs-table-body">
+              <tr>
+                <td colspan="6" style="text-align: center; color: var(--on-surface-variant);">尚無完整執行紀錄；完成一輪測試後將自動記於此處。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Detailed Step Trace -->
+      <div class="panel">
+        <div class="section-header">
+          <h2 class="section-title">微指令執行軌跡（Execution Trace）</h2>
+          <div class="playback-group">
+            <select id="select-log-filter" class="select-box" style="min-height: 38px; padding-top: 4px; padding-bottom: 4px;" aria-label="篩選執行紀錄" onchange="renderLogs()">
+              <option value="all">顯示全部步驟</option>
+              <option value="alerts">僅看異常與鎖事件</option>
+            </select>
+            <button type="button" id="btn-export-csv" class="btn btn-sm" onclick="exportLogsCsv()" disabled>
+              <i data-lucide="download" width="14" height="14" aria-hidden="true"></i>
+              匯出 CSV
+            </button>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="max-height: 380px; overflow-y: auto;">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th class="num-cell">Step</th>
+                <th>Thread</th>
+                <th>Instruction</th>
+                <th class="num-cell">Reg</th>
+                <th class="num-cell">counter</th>
+                <th>Mutex</th>
+                <th>事件狀態</th>
+              </tr>
+            </thead>
+            <tbody id="trace-table-body">
+              <tr>
+                <td colspan="7" style="text-align: center; color: var(--on-surface-variant);">尚未執行任何指令。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 4: Creative Extension - Producer-Consumer Bounded Buffer -->
+    <section id="sec-pc-lab" class="panel pc-layout" aria-label="延伸實驗：Producer-Consumer 同步緩衝區">
+      <div class="section-header" style="margin-bottom: 0;">
+        <div>
+          <h2 class="section-title">延伸實驗：Producer–Consumer 有界緩衝區（Mutex + Semaphore）</h2>
+          <p class="data-label" style="margin-top: var(--space-xs); margin-bottom: 0;">
+            觀察生產者（Producer）與消費者（Consumer）如何透過 <span class="mono-code">empty</span>、<span class="mono-code">full</span> 計數號誌與 <span class="mono-code">mutex</span> 互斥鎖協調有限環狀緩衝區（Bounded Buffer）。
+          </p>
+        </div>
+        <span id="pc-status-chip" class="status-chip chip-sage">Mutex + Semaphore 啟用中</span>
+      </div>
+
+      <div class="pc-top-bar">
+        <div class="playback-group" style="align-items: end;">
+          <div class="field">
+            <label for="pc-mode-select">緩衝區同步保護</label>
+            <select id="pc-mode-select" class="select-box" onchange="setPcSyncMode(this.value)">
+              <option value="sync" selected>啟用 Mutex + Semaphore（安全）</option>
+              <option value="unsafe">關閉同步保護（Unsafe 競態測試）</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="pc-cap-select">緩衝區容量（N）</label>
+            <select id="pc-cap-select" class="select-box" onchange="setPcCapacity(this.value)">
+              <option value="3">3 格</option>
+              <option value="4" selected>4 格</option>
+              <option value="5">5 格</option>
+              <option value="6">6 格</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="playback-group">
+          <button type="button" id="btn-pc-produce" class="btn btn-primary" onclick="pcProduceStep()">
+            Producer 生產 +1
+          </button>
+          <button type="button" id="btn-pc-consume" class="btn btn-sage" onclick="pcConsumeStep()">
+            Consumer 消費 -1
+          </button>
+          <button type="button" id="btn-pc-auto" class="btn" onclick="togglePcAuto()">
+            <span id="btn-pc-auto-label">自動交替演示</span>
+          </button>
+          <button type="button" class="btn" onclick="resetPcLab()">重置緩衝區</button>
+        </div>
+      </div>
+
+      <div class="pc-sems-grid">
+        <div class="metric-tile">
+          <span class="data-label">semaphore empty（可寫空位）</span>
+          <div id="pc-val-empty" class="metric-value">4</div>
+          <span class="metric-sub">初值 = N｜Producer wait(empty)</span>
+        </div>
+        <div class="metric-tile">
+          <span class="data-label">semaphore full（待讀資料數）</span>
+          <div id="pc-val-full" class="metric-value">0</div>
+          <span class="metric-sub">初值 = 0｜Consumer wait(full)</span>
+        </div>
+        <div class="metric-tile">
+          <span class="data-label">統計（生產 / 消費 / 異常）</span>
+          <div id="pc-val-stats" class="metric-value">0 / 0 / 0</div>
+          <span id="pc-val-ptr" class="metric-sub">in = 0｜out = 0</span>
+        </div>
+      </div>
+
+      <div class="well">
+        <div id="pc-buffer-slots" class="buffer-slots">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div id="pc-diagnosis" class="diagnosis-banner is-info" role="status" aria-live="polite">
+        <i data-lucide="layers" width="18" height="18" aria-hidden="true"></i>
+        <div id="pc-diagnosis-text">
+          緩衝區目前為空（empty = 4, full = 0）。若在同步保護下先點擊 Consumer，將因 full = 0 而被阻塞；若切換至 Unsafe 模式則會讀寫毀損或讀取空槽！
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>OS 互動實驗室｜Task 2：Process Synchronization Simulator</span>
+      <span>概念設計參考：NITK OS Simulator（原創重構介面與邏輯）</span>
+    </footer>
+  </div>
+
+  <api-shim></api-shim>
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================
+      // State Definitions
+      // =========================================================
+      const DEFAULT_CONFIG = {
+        mode: 'nolock', // 'nolock' | 'mutex'
+        threadCount: 2,
+        initialCounter: 0,
+        delta: 1,
+        playSpeed: 550
+      };
+
+      let simConfig = { ...DEFAULT_CONFIG };
+      let simState = null;
+      let historyStack = [];
+      let recordedRuns = [];
+      let autoPlayTimer = null;
+      let scriptQueue = [];
+      let activePresetName = '';
+
+      // Producer-Consumer State
+      let pcState = {
+        syncEnabled: true,
+        capacity: 4,
+        slots: [null, null, null, null],
+        inIdx: 0,
+        outIdx: 0,
+        emptySem: 4,
+        fullSem: 0,
+        nextItemId: 1,
+        produced: 0,
+        consumed: 0,
+        anomalies: 0,
+        lastMessage: `緩衝區目前為空（empty = 4, full = 0）。請點擊「Producer 生產 +1」或「Consumer 消費 -1」測試號誌同步行為。`,
+        lastSeverity: 'is-info'
+      };
+      let pcAutoTimer = null;
+
+      // =========================================================
+      // Core Simulator Initialization
+      // =========================================================
+      function buildInstructions(mode, threadId, delta) {
+        const regName = `R${threadId.slice(1)}`;
+        if (mode === 'mutex') {
+          return [
+            { op: 'LOCK', text: `LOCK   mutex` },
+            { op: 'LOAD', text: `LOAD   ${regName}, counter` },
+            { op: 'ADD', text: `ADD    ${regName}, #${delta}` },
+            { op: 'STORE', text: `STORE  counter, ${regName}` },
+            { op: 'UNLOCK', text: `UNLOCK mutex` }
+          ];
+        }
+        return [
+          { op: 'LOAD', text: `LOAD   ${regName}, counter` },
+          { op: 'ADD', text: `ADD    ${regName}, #${delta}` },
+          { op: 'STORE', text: `STORE  counter, ${regName}` }
+        ];
+      }
+
+      function createFreshSimState(cfg) {
+        const threads = [];
+        for (let i = 1; i <= cfg.threadCount; i++) {
+          const id = `T${i}`;
+          threads.push({
+            id: id,
+            name: `Thread ${i}`,
+            regName: `R${i}`,
+            pc: 0,
+            reg: null,
+            readCounterAtLoad: null,
+            status: 'READY' // READY | CRITICAL | BLOCKED | DONE
+          });
+        }
+        return {
+          counter: cfg.initialCounter,
+          lastWriter: null,
+          lastWriteLost: false,
+          mutexOwner: null,
+          waitQueue: [],
+          threads: threads,
+          stepCount: 0,
+          logs: [],
+          activeBus: null, // { threadId, target: 'mem'|'lock', status: 'cyan'|'amber'|'error' }
+          diagnosisText: cfg.mode === 'mutex'
+            ? `已就緒（Mutex 互斥鎖模式）：執行緒必須先取得 mutex 鎖才能讀取並更新 counter。`
+            : `已就緒（無鎖模式）：執行緒可直接交錯執行 LOAD / ADD / STORE，容易產生 Lost Update。`,
+          diagnosisSeverity: 'is-info',
+          runRecorded: false
+        };
+      }
+
+      function cloneSnapshot() {
+        return JSON.parse(JSON.stringify({
+          simState: simState,
+          scriptQueue: scriptQueue,
+          activePresetName: activePresetName
+        }));
+      }
+
+      // =========================================================
+      // Step Execution Logic
+      // =========================================================
+      function executeThreadStep(threadId) {
+        if (!simState) return false;
+        const t = simState.threads.find(function (item) { return item.id === threadId; });
+        if (!t || t.status === 'DONE' || t.status === 'BLOCKED') {
+          return false;
+        }
+
+        const instructions = buildInstructions(simConfig.mode, t.id, simConfig.delta);
+        if (t.pc >= instructions.length) return false;
+
+        historyStack.push(cloneSnapshot());
+        const inst = instructions[t.pc];
+        simState.stepCount += 1;
+        simState.lastWriteLost = false;
+        simState.activeBus = null;
+
+        const regBefore = t.reg === null ? '-' : String(t.reg);
+        let regAfter = regBefore;
+        let eventTag = 'OK';
+        let eventType = 'chip-cyan';
+        let diagMsg = ``;
+        let diagSev = 'is-info';
+
+        if (inst.op === 'LOCK') {
+          if (simState.mutexOwner === null) {
+            simState.mutexOwner = t.id;
+            t.status = 'CRITICAL';
+            t.pc += 1;
+            eventTag = `ACQUIRED`;
+            eventType = `chip-sage`;
+            diagMsg = `${t.id} 執行 LOCK mutex 成功：取得鎖所有權並進入關鍵區間。`;
+            diagSev = 'is-ok';
+            simState.activeBus = { threadId: t.id, target: 'lock', status: 'cyan' };
+          } else {
+            t.status = 'BLOCKED';
+            if (simState.waitQueue.indexOf(t.id) === -1) {
+              simState.waitQueue.push(t.id);
+            }
+            eventTag = `BLOCKED`;
+            eventType = `chip-amber`;
+            diagMsg = `${t.id} 嘗試 LOCK mutex 失敗：鎖目前由 ${simState.mutexOwner} 持有，${t.id} 進入等待佇列（BLOCKED）。`;
+            diagSev = 'is-warn';
+            simState.activeBus = { threadId: t.id, target: 'lock', status: 'amber' };
+          }
+        } else if (inst.op === 'LOAD') {
+          t.reg = simState.counter;
+          t.readCounterAtLoad = simState.counter;
+          if (simConfig.mode === 'nolock') {
+            t.status = 'CRITICAL';
+          }
+          t.pc += 1;
+          regAfter = String(t.reg);
+
+          const concurrentCrit = simState.threads.filter(function (o) {
+            return o.id !== t.id && o.status === 'CRITICAL';
+          });
+          if (simConfig.mode === 'nolock' && concurrentCrit.length > 0) {
+            eventTag = `CONCURRENT READ`;
+            eventType = `chip-amber`;
+            diagMsg = `${t.id} 讀取 counter = ${t.reg} 至 ${t.regName}。注意：${concurrentCrit.map(function (c) { return c.id; }).join(', ')} 也在關鍵區間中，雙方持有相同過時快照！`;
+            diagSev = 'is-warn';
+            simState.activeBus = { threadId: t.id, target: 'mem', status: 'amber' };
+          } else {
+            eventTag = `LOAD`;
+            eventType = `chip-cyan`;
+            diagMsg = `${t.id} 執行 LOAD：從共享記憶體讀取 counter = ${t.reg} 至暫存器 ${t.regName}。`;
+            diagSev = 'is-info';
+            simState.activeBus = { threadId: t.id, target: 'mem', status: 'cyan' };
+          }
+        } else if (inst.op === 'ADD') {
+          t.reg = (t.reg === null ? 0 : t.reg) + simConfig.delta;
+          t.pc += 1;
+          regAfter = String(t.reg);
+          eventTag = `ALU ADD`;
+          eventType = `chip-cyan`;
+          diagMsg = `${t.id} 在本地暫存器執行 ADD：${t.regName} 由 ${regBefore} 遞增為 ${regAfter}（共享記憶體尚未更新）。`;
+          diagSev = 'is-info';
+        } else if (inst.op === 'STORE') {
+          const prevMem = simState.counter;
+          const prevWriter = simState.lastWriter;
+          simState.counter = t.reg;
+          simState.lastWriter = t.id;
+          t.pc += 1;
+          if (simConfig.mode === 'nolock') {
+            t.status = 'DONE';
+          }
+
+          if (t.readCounterAtLoad !== prevMem) {
+            simState.lastWriteLost = true;
+            eventTag = `LOST UPDATE`;
+            eventType = `chip-error`;
+            diagMsg = `偵測到 Lost Update！${t.id} 將舊計算結果 ${t.reg} 寫回 counter，覆蓋了 ${prevWriter || '其他執行緒'} 剛寫入的 ${prevMem}！`;
+            diagSev = 'is-error';
+            simState.activeBus = { threadId: t.id, target: 'mem', status: 'error' };
+          } else {
+            eventTag = `STORE`;
+            eventType = `chip-sage`;
+            diagMsg = `${t.id} 執行 STORE：將 ${t.regName} = ${t.reg} 安全寫回共享記憶體 counter。`;
+            diagSev = 'is-ok';
+            simState.activeBus = { threadId: t.id, target: 'mem', status: 'cyan' };
+          }
+        } else if (inst.op === 'UNLOCK') {
+          simState.mutexOwner = null;
+          t.status = 'DONE';
+          t.pc += 1;
+          if (simState.waitQueue.length > 0) {
+            const wokenId = simState.waitQueue.shift();
+            const wokenThread = simState.threads.find(function (item) { return item.id === wokenId; });
+            if (wokenThread) {
+              wokenThread.status = 'READY';
+            }
+            eventTag = `UNLOCK + WAKE`;
+            eventType = `chip-sage`;
+            diagMsg = `${t.id} 執行 UNLOCK 釋放互斥鎖，並從等待佇列喚醒 ${wokenId}（狀態轉為 READY，可執行 LOCK）。`;
+            diagSev = 'is-ok';
+          } else {
+            eventTag = `UNLOCK`;
+            eventType = `chip-sage`;
+            diagMsg = `${t.id} 執行 UNLOCK 釋放互斥鎖，目前無等待中的執行緒。`;
+            diagSev = 'is-ok';
+          }
+          simState.activeBus = { threadId: t.id, target: 'lock', status: 'cyan' };
+        }
+
+        simState.logs.push({
+          step: simState.stepCount,
+          threadId: t.id,
+          instruction: inst.text.replace(/\s+/g, ' '),
+          regTransition: `${regBefore} → ${regAfter}`,
+          counterAfter: simState.counter,
+          ownerAfter: simConfig.mode === 'nolock' ? '無鎖' : (simState.mutexOwner || 'FREE'),
+          queueAfter: simState.waitQueue.length ? simState.waitQueue.join(', ') : '-',
+          tag: eventTag,
+          tagType: eventType,
+          detail: diagMsg
+        });
+
+        simState.diagnosisText = diagMsg;
+        simState.diagnosisSeverity = diagSev;
+
+        checkRunCompletion();
+        renderAll();
+        persistAppState();
+        return true;
+      }
+
+      function checkRunCompletion() {
+        const allDone = simState.threads.every(function (t) { return t.status === 'DONE'; });
+        if (allDone && !simState.runRecorded) {
+          simState.runRecorded = true;
+          const expected = simConfig.initialCounter + (simConfig.threadCount * simConfig.delta);
+          const actual = simState.counter;
+          const lostCount = Math.max(0, Math.round((expected - actual) / simConfig.delta));
+          const passed = actual === expected;
+
+          if (passed) {
+            simState.diagnosisText = `所有執行緒皆已完成！最終 counter = ${actual}，與預期值 ${expected} 完全一致（同步正確）。`;
+            simState.diagnosisSeverity = 'is-ok';
+          } else {
+            simState.diagnosisText = `所有執行緒皆已完成，但發生 Lost Update！預期值應為 ${expected}，實際值僅為 ${actual}（遺失 ${lostCount} 次更新）。`;
+            simState.diagnosisSeverity = 'is-error';
+          }
+
+          recordedRuns.unshift({
+            id: recordedRuns.length + 1,
+            mode: simConfig.mode === 'mutex' ? 'Mutex' : '無鎖',
+            threadCount: simConfig.threadCount,
+            expected: expected,
+            actual: actual,
+            passed: passed,
+            lostCount: lostCount
+          });
+          if (recordedRuns.length > 12) {
+            recordedRuns = recordedRuns.slice(0, 12);
+          }
+        }
+      }
+
+      // =========================================================
+      // Presets, Auto-Play, Undo & Reset
+      // =========================================================
+      function stopAutoPlay() {
+        if (autoPlayTimer) {
+          clearInterval(autoPlayTimer);
+          autoPlayTimer = null;
+        }
+        const label = document.getElementById('btn-autoplay-label');
+        if (label) {
+          label.textContent = scriptQueue.length > 0 ? `繼續自動播放（剩 ${scriptQueue.length} 步）` : `自動播放預設腳本`;
+        }
+      }
+
+      function buildDefaultAutoScript() {
+        if (simConfig.mode === 'nolock') {
+          if (simConfig.threadCount === 2) {
+            return ['T1', 'T2', 'T1', 'T2', 'T1', 'T2'];
+          }
+          return ['T1', 'T2', 'T3', 'T1', 'T2', 'T3', 'T1', 'T2', 'T3'];
+        }
+        if (simConfig.threadCount === 2) {
+          return ['T1', 'T1', 'T2', 'T1', 'T1', 'T1', 'T2', 'T2', 'T2', 'T2', 'T2'];
+        }
+        return [
+          'T1', 'T1', 'T2', 'T3', 'T1', 'T1', 'T1',
+          'T2', 'T2', 'T2', 'T2', 'T2',
+          'T3', 'T3', 'T3', 'T3', 'T3'
+        ];
+      }
+
+      // Exposed hoisted handlers
+      function loadPreset(presetKey) {
+        stopAutoPlay();
+        historyStack = [];
+        if (presetKey === 'lost_update') {
+          simConfig.mode = 'nolock';
+          simConfig.threadCount = 2;
+          simConfig.initialCounter = 0;
+          simConfig.delta = 1;
+          activePresetName = `情境 A：Lost Update（無鎖 0 → 1）`;
+        } else if (presetKey === 'mutex_verify') {
+          simConfig.mode = 'mutex';
+          simConfig.threadCount = 2;
+          simConfig.initialCounter = 0;
+          simConfig.delta = 1;
+          activePresetName = `情境 B：Mutex 同步驗證（0 → 2）`;
+        } else if (presetKey === 'three_threads_mutex') {
+          simConfig.mode = 'mutex';
+          simConfig.threadCount = 3;
+          simConfig.initialCounter = 0;
+          simConfig.delta = 1;
+          activePresetName = `情境 C：三執行緒互斥排隊（0 → 3）`;
+        }
+        simState = createFreshSimState(simConfig);
+        scriptQueue = buildDefaultAutoScript();
+        syncControlsFromConfig();
+        renderAll();
+        persistAppState();
+      }
+
+      function setSyncMode(mode) {
+        if (simConfig.mode === mode) return;
+        stopAutoPlay();
+        simConfig.mode = mode;
+        historyStack = [];
+        activePresetName = ``;
+        simState = createFreshSimState(simConfig);
+        scriptQueue = buildDefaultAutoScript();
+        syncControlsFromConfig();
+        renderAll();
+        persistAppState();
+      }
+
+      function updateParamThreadCount(val) {
+        const count = parseInt(val, 10);
+        if (count !== 2 && count !== 3) return;
+        stopAutoPlay();
+        simConfig.threadCount = count;
+        historyStack = [];
+        activePresetName = ``;
+        simState = createFreshSimState(simConfig);
+        scriptQueue = buildDefaultAutoScript();
+        renderAll();
+        persistAppState();
+      }
+
+      function updateParamInitial(val) {
+        let num = parseInt(val, 10);
+        if (isNaN(num)) num = 0;
+        num = Math.max(0, Math.min(100, num));
+        const input = document.getElementById('input-init-counter');
+        if (input) input.value = num;
+        stopAutoPlay();
+        simConfig.initialCounter = num;
+        historyStack = [];
+        simState = createFreshSimState(simConfig);
+        scriptQueue = buildDefaultAutoScript();
+        renderAll();
+        persistAppState();
+      }
+
+      function updateParamDelta(val) {
+        let num = parseInt(val, 10);
+        if (isNaN(num)) num = 1;
+        num = Math.max(1, Math.min(10, num));
+        const input = document.getElementById('input-delta');
+        if (input) input.value = num;
+        stopAutoPlay();
+        simConfig.delta = num;
+        historyStack = [];
+        simState = createFreshSimState(simConfig);
+        scriptQueue = buildDefaultAutoScript();
+        renderAll();
+        persistAppState();
+      }
+
+      function updatePlaySpeed(val) {
+        const ms = parseInt(val, 10);
+        if (!isNaN(ms) && ms >= 100) {
+          simConfig.playSpeed = ms;
+          if (autoPlayTimer) {
+            stopAutoPlay();
+            toggleAutoPlay();
+          }
+          persistAppState();
+        }
+      }
+
+      function stepSingleThread(threadId) {
+        stopAutoPlay();
+        executeThreadStep(threadId);
+      }
+
+      function stepRandomThread() {
+        stopAutoPlay();
+        const eligible = simState.threads.filter(function (t) {
+          return t.status === 'READY' || t.status === 'CRITICAL';
+        });
+        if (eligible.length === 0) return;
+        const picked = eligible[Math.floor(Math.random() * eligible.length)];
+        executeThreadStep(picked.id);
+      }
+
+      function toggleAutoPlay() {
+        if (autoPlayTimer) {
+          stopAutoPlay();
+          return;
+        }
+        const allDone = simState.threads.every(function (t) { return t.status === 'DONE'; });
+        if (allDone) {
+          resetSimulation();
+        }
+        if (scriptQueue.length === 0) {
+          scriptQueue = buildDefaultAutoScript();
+        }
+
+        const label = document.getElementById('btn-autoplay-label');
+        if (label) label.textContent = `暫停自動播放`;
+
+        autoPlayTimer = setInterval(function () {
+          if (scriptQueue.length === 0) {
+            stopAutoPlay();
+            return;
+          }
+          const nextId = scriptQueue.shift();
+          const ok = executeThreadStep(nextId);
+          if (!ok) {
+            // Fallback to any ready thread if manual steps altered state
+            const ready = simState.threads.find(function (t) {
+              return t.status === 'READY' || t.status === 'CRITICAL';
+            });
+            if (ready) {
+              executeThreadStep(ready.id);
+            } else {
+              stopAutoPlay();
+            }
+          }
+          if (simState.threads.every(function (t) { return t.status === 'DONE'; })) {
+            scriptQueue = [];
+            stopAutoPlay();
+          }
+        }, simConfig.playSpeed);
+      }
+
+      function undoLastStep() {
+        stopAutoPlay();
+        if (historyStack.length === 0) return;
+        const prev = historyStack.pop();
+        simState = prev.simState;
+        scriptQueue = prev.scriptQueue;
+        activePresetName = prev.activePresetName;
+        renderAll();
+        persistAppState();
+      }
+
+      function resetSimulation() {
+        stopAutoPlay();
+        historyStack = [];
+        simState = createFreshSimState(simConfig);
+        scriptQueue = buildDefaultAutoScript();
+        renderAll();
+        persistAppState();
+      }
+
+      function clearRecordedRuns() {
+        recordedRuns = [];
+        renderRunsTable();
+        persistAppState();
+      }
+
+      function exportLogsCsv() {
+        if (!simState || simState.logs.length === 0) return;
+        const header = ['Step', 'Thread', 'Instruction', 'Register', 'SharedCounter', 'MutexOwner', 'WaitQueue', 'Event', 'Detail'];
+        const rows = simState.logs.map(function (r) {
+          return [
+            r.step,
+            r.threadId,
+            `"${r.instruction.replace(/"/g, '""')}"`,
+            `"${r.regTransition}"`,
+            r.counterAfter,
+            `"${r.ownerAfter}"`,
+            `"${r.queueAfter}"`,
+            `"${r.tag}"`,
+            `"${r.detail.replace(/"/g, '""')}"`
+          ].join(',');
+        });
+        const csvContent = '\uFEFF' + [header.join(',')].concat(rows).join('\n');
+        if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+          window.notebookAppApi.triggerFileDownload({
+            content: csvContent,
+            contentType: 'text/csv',
+            encoding: 'UTF-8',
+            filename: `task2_sync_trace_${simConfig.mode}.csv`
+          });
+        } else {
+          const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `task2_sync_trace_${simConfig.mode}.csv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }
+      }
+
+      // =========================================================
+      // Producer-Consumer Bounded Buffer Lab
+      // =========================================================
+      function setPcSyncMode(val) {
+        pcState.syncEnabled = val === 'sync';
+        resetPcLab();
+      }
+
+      function setPcCapacity(val) {
+        const cap = parseInt(val, 10);
+        if (cap >= 3 && cap <= 6) {
+          pcState.capacity = cap;
+          resetPcLab();
+        }
+      }
+
+      function pcProduceStep() {
+        const cap = pcState.capacity;
+        if (pcState.syncEnabled) {
+          if (pcState.emptySem <= 0) {
+            pcState.lastMessage = `Producer 執行 wait(empty) 遭阻塞！目前緩衝區已滿（empty = 0, full = ${pcState.fullSem}），須等待 Consumer 消費釋出空位。`;
+            pcState.lastSeverity = 'is-warn';
+            renderPcLab();
+            persistAppState();
+            return;
+          }
+          pcState.emptySem -= 1;
+          const item = `ITEM #${pcState.nextItemId++}`;
+          pcState.slots[pcState.inIdx] = { label: item, corrupt: false };
+          const wroteIdx = pcState.inIdx;
+          pcState.inIdx = (pcState.inIdx + 1) % cap;
+          pcState.fullSem += 1;
+          pcState.produced += 1;
+          pcState.lastMessage = `Producer 取得 empty 與 mutex → 寫入 ${item} 至 Slot ${wroteIdx} → signal(full)。目前 empty = ${pcState.emptySem}, full = ${pcState.fullSem}。`;
+          pcState.lastSeverity = 'is-ok';
+        } else {
+          // Unsafe mode: can overwrite occupied slot!
+          const item = `ITEM #${pcState.nextItemId++}`;
+          const targetIdx = pcState.inIdx;
+          const wasOccupied = pcState.slots[targetIdx] !== null;
+          pcState.slots[targetIdx] = { label: item, corrupt: wasOccupied };
+          pcState.inIdx = (pcState.inIdx + 1) % cap;
+          pcState.produced += 1;
+          if (wasOccupied) {
+            pcState.anomalies += 1;
+            pcState.lastMessage = `緩衝區覆寫異常（Buffer Overflow）！Unsafe 模式下 Producer 未檢查 empty，直接覆寫了 Slot ${targetIdx} 尚未被消費的資料！`;
+            pcState.lastSeverity = 'is-error';
+          } else {
+            pcState.emptySem = Math.max(0, pcState.emptySem - 1);
+            pcState.fullSem = Math.min(cap, pcState.fullSem + 1);
+            pcState.lastMessage = `Unsafe Producer 直接寫入 ${item} 至 Slot ${targetIdx}（無互斥保護）。`;
+            pcState.lastSeverity = 'is-info';
+          }
+        }
+        renderPcLab();
+        persistAppState();
+      }
+
+      function pcConsumeStep() {
+        const cap = pcState.capacity;
+        if (pcState.syncEnabled) {
+          if (pcState.fullSem <= 0) {
+            pcState.lastMessage = `Consumer 執行 wait(full) 遭阻塞！目前緩衝區為空（full = 0, empty = ${pcState.emptySem}），須等待 Producer 寫入資料。`;
+            pcState.lastSeverity = 'is-warn';
+            renderPcLab();
+            persistAppState();
+            return;
+          }
+          pcState.fullSem -= 1;
+          const readIdx = pcState.outIdx;
+          const item = pcState.slots[readIdx];
+          pcState.slots[readIdx] = null;
+          pcState.outIdx = (pcState.outIdx + 1) % cap;
+          pcState.emptySem += 1;
+          pcState.consumed += 1;
+          pcState.lastMessage = `Consumer 取得 full 與 mutex → 從 Slot ${readIdx} 取出 ${item ? item.label : ''} → signal(empty)。目前 empty = ${pcState.emptySem}, full = ${pcState.fullSem}。`;
+          pcState.lastSeverity = 'is-ok';
+        } else {
+          const readIdx = pcState.outIdx;
+          const item = pcState.slots[readIdx];
+          if (!item) {
+            pcState.anomalies += 1;
+            pcState.outIdx = (pcState.outIdx + 1) % cap;
+            pcState.lastMessage = `讀取空槽異常（Buffer Underflow）！Unsafe 模式下 Consumer 未檢查 full，從空 Slot ${readIdx} 讀出無效垃圾值！`;
+            pcState.lastSeverity = 'is-error';
+          } else {
+            pcState.slots[readIdx] = null;
+            pcState.outIdx = (pcState.outIdx + 1) % cap;
+            pcState.consumed += 1;
+            pcState.fullSem = Math.max(0, pcState.fullSem - 1);
+            pcState.emptySem = Math.min(cap, pcState.emptySem + 1);
+            pcState.lastMessage = `Unsafe Consumer 從 Slot ${readIdx} 取出 ${item.label}。`;
+            pcState.lastSeverity = 'is-info';
+          }
+        }
+        renderPcLab();
+        persistAppState();
+      }
+
+      function togglePcAuto() {
+        const label = document.getElementById('btn-pc-auto-label');
+        if (pcAutoTimer) {
+          clearInterval(pcAutoTimer);
+          pcAutoTimer = null;
+          if (label) label.textContent = `自動交替演示`;
+          return;
+        }
+        if (label) label.textContent = `停止自動演示`;
+        let tick = 0;
+        pcAutoTimer = setInterval(function () {
+          tick += 1;
+          if (tick % 3 === 0) {
+            pcConsumeStep();
+          } else {
+            pcProduceStep();
+          }
+        }, 700);
+      }
+
+      function resetPcLab() {
+        if (pcAutoTimer) {
+          clearInterval(pcAutoTimer);
+          pcAutoTimer = null;
+          const label = document.getElementById('btn-pc-auto-label');
+          if (label) label.textContent = `自動交替演示`;
+        }
+        pcState.slots = new Array(pcState.capacity).fill(null);
+        pcState.inIdx = 0;
+        pcState.outIdx = 0;
+        pcState.emptySem = pcState.capacity;
+        pcState.fullSem = 0;
+        pcState.nextItemId = 1;
+        pcState.produced = 0;
+        pcState.consumed = 0;
+        pcState.anomalies = 0;
+        pcState.lastMessage = pcState.syncEnabled
+          ? `已重置緩衝區（容量 N = ${pcState.capacity}），Mutex + Semaphore 同步保護啟用中。`
+          : `已重置緩衝區（容量 N = ${pcState.capacity}），目前為 Unsafe 無同步模式：連續生產超過容量或空讀將觸發錯誤！`;
+        pcState.lastSeverity = pcState.syncEnabled ? 'is-info' : 'is-warn';
+        renderPcLab();
+        persistAppState();
+      }
+
+      // =========================================================
+      // Rendering Functions
+      // =========================================================
+      function syncControlsFromConfig() {
+        const noLockBtn = document.getElementById('mode-toggle-nolock');
+        const mutexBtn = document.getElementById('mode-toggle-mutex');
+        if (noLockBtn) noLockBtn.setAttribute('aria-pressed', simConfig.mode === 'nolock' ? 'true' : 'false');
+        if (mutexBtn) mutexBtn.setAttribute('aria-pressed', simConfig.mode === 'mutex' ? 'true' : 'false');
+
+        const selThreads = document.getElementById('select-thread-count');
+        if (selThreads) selThreads.value = String(simConfig.threadCount);
+        const inpInit = document.getElementById('input-init-counter');
+        if (inpInit) inpInit.value = String(simConfig.initialCounter);
+        const inpDelta = document.getElementById('input-delta');
+        if (inpDelta) inpDelta.value = String(simConfig.delta);
+        const selSpeed = document.getElementById('select-speed');
+        if (selSpeed) selSpeed.value = String(simConfig.playSpeed);
+      }
+
+      function renderAll() {
+        renderMetricsAndStage();
+        renderThreads();
+        renderLogs();
+        renderRunsTable();
+        renderPcLab();
+
+        const undoBtn = document.getElementById('btn-undo');
+        if (undoBtn) undoBtn.disabled = historyStack.length === 0;
+
+        const anyEligible = simState.threads.some(function (t) {
+          return t.status === 'READY' || t.status === 'CRITICAL';
+        });
+        const randBtn = document.getElementById('btn-random-step');
+        if (randBtn) randBtn.disabled = !anyEligible;
+
+        const presetNote = document.getElementById('preset-status-note');
+        if (presetNote) presetNote.textContent = activePresetName;
+      }
+
+      function renderMetricsAndStage() {
+        const expected = simConfig.initialCounter + (simConfig.threadCount * simConfig.delta);
+        const allDone = simState.threads.every(function (t) { return t.status === 'DONE'; });
+
+        const modeChip = document.getElementById('mode-indicator-chip');
+        if (modeChip) {
+          if (simConfig.mode === 'mutex') {
+            modeChip.className = 'status-chip chip-sage';
+            modeChip.textContent = `Mutex 互斥鎖模式｜關鍵區間受保護`;
+          } else {
+            modeChip.className = 'status-chip chip-error';
+            modeChip.textContent = `無鎖模式｜Race Condition 可能發生`;
+          }
+        }
+
+        const valCounter = document.getElementById('val-counter');
+        const subCounter = document.getElementById('sub-counter');
+        const tileCounter = document.getElementById('tile-counter');
+        if (valCounter) valCounter.textContent = String(simState.counter);
+        if (subCounter) {
+          subCounter.textContent = simState.lastWriter
+            ? `初值 ${simConfig.initialCounter}｜最後寫入：${simState.lastWriter}`
+            : `初值 ${simConfig.initialCounter}｜尚未寫入`;
+        }
+        if (tileCounter) {
+          tileCounter.className = 'metric-tile' + (simState.lastWriteLost || (allDone && simState.counter !== expected) ? ' is-alert' : (allDone && simState.counter === expected ? ' is-ok' : ''));
+        }
+
+        const valExp = document.getElementById('val-expected');
+        const subExp = document.getElementById('sub-expected');
+        const tileExp = document.getElementById('tile-expected');
+        if (valExp) valExp.textContent = String(expected);
+        if (subExp) {
+          if (allDone) {
+            subExp.textContent = simState.counter === expected ? `結果一致（Pass ✓）` : `遺失更新（差值 ${expected - simState.counter}）`;
+          } else {
+            subExp.textContent = `${simConfig.initialCounter} + ${simConfig.threadCount} × ${simConfig.delta} = ${expected}`;
+          }
+        }
+        if (tileExp) {
+          tileExp.className = 'metric-tile' + (allDone ? (simState.counter === expected ? ' is-ok' : ' is-alert') : '');
+        }
+
+        const valOwner = document.getElementById('val-mutex-owner');
+        const subMutex = document.getElementById('sub-mutex-state');
+        if (valOwner) {
+          if (simConfig.mode === 'nolock') {
+            valOwner.textContent = `DISABLED`;
+          } else {
+            valOwner.textContent = simState.mutexOwner ? `${simState.mutexOwner} 持有` : `UNLOCKED`;
+          }
+        }
+        if (subMutex) {
+          subMutex.textContent = `已執行 ${simState.stepCount} 步｜等待佇列 ${simState.waitQueue.length} 人`;
+        }
+
+        // Update SVG Schematic
+        const groupT3 = document.getElementById('svg-group-t3');
+        const busT3Mem = document.getElementById('svg-bus-t3-mem');
+        const busT3Lock = document.getElementById('svg-bus-t3-lock');
+        const showT3 = simConfig.threadCount === 3;
+        if (groupT3) groupT3.style.display = showT3 ? '' : 'none';
+        if (busT3Mem) busT3Mem.style.display = showT3 ? '' : 'none';
+        if (busT3Lock) busT3Lock.style.display = showT3 ? '' : 'none';
+
+        simState.threads.forEach(function (t) {
+          const idLow = t.id.toLowerCase();
+          const box = document.getElementById(`svg-node-${idLow}`);
+          const regTxt = document.getElementById(`svg-${idLow}-reg`);
+          const stTxt = document.getElementById(`svg-${idLow}-state`);
+          if (regTxt) regTxt.textContent = `Reg ${t.regName} = ${t.reg === null ? '-' : t.reg}`;
+          if (stTxt) stTxt.textContent = t.status;
+          if (box) {
+            if (t.status === 'BLOCKED') {
+              box.setAttribute('class', 'svg-box-active-amber');
+            } else if (t.status === 'CRITICAL') {
+              box.setAttribute('class', 'svg-box-active-cyan');
+            } else if (t.status === 'DONE') {
+              box.setAttribute('class', 'svg-box-active-sage');
+            } else {
+              box.setAttribute('class', 'svg-box');
+            }
+          }
+
+          const bMem = document.getElementById(`svg-bus-${idLow}-mem`);
+          const bLock = document.getElementById(`svg-bus-${idLow}-lock`);
+          if (bMem) bMem.setAttribute('class', 'svg-bus');
+          if (bLock) bLock.setAttribute('class', 'svg-bus');
+        });
+
+        if (simState.activeBus) {
+          const bId = `svg-bus-${simState.activeBus.threadId.toLowerCase()}-${simState.activeBus.target}`;
+          const busEl = document.getElementById(bId);
+          if (busEl) {
+            busEl.setAttribute('class', `svg-bus-hot-${simState.activeBus.status}`);
+          }
+        }
+
+        const svgMutexBox = document.getElementById('svg-node-mutex');
+        const svgMutexSt = document.getElementById('svg-mutex-status');
+        const svgMutexOwn = document.getElementById('svg-mutex-owner');
+        if (simConfig.mode === 'nolock') {
+          if (svgMutexBox) svgMutexBox.setAttribute('class', 'svg-box');
+          if (svgMutexSt) svgMutexSt.textContent = `BYPASSED`;
+          if (svgMutexOwn) svgMutexOwn.textContent = `無鎖模式：直接放行`;
+        } else if (simState.mutexOwner) {
+          if (svgMutexBox) svgMutexBox.setAttribute('class', 'svg-box-active-amber');
+          if (svgMutexSt) svgMutexSt.textContent = `LOCKED`;
+          if (svgMutexOwn) svgMutexOwn.textContent = `Owner: ${simState.mutexOwner} 進入關鍵區間`;
+        } else {
+          if (svgMutexBox) svgMutexBox.setAttribute('class', 'svg-box-active-sage');
+          if (svgMutexSt) svgMutexSt.textContent = `UNLOCKED`;
+          if (svgMutexOwn) svgMutexOwn.textContent = `Owner: 無（開放取得）`;
+        }
+
+        const svgMemBox = document.getElementById('svg-node-memory');
+        const svgMemCounter = document.getElementById('svg-mem-counter');
+        const svgMemWriter = document.getElementById('svg-mem-writer');
+        if (svgMemCounter) svgMemCounter.textContent = String(simState.counter);
+        if (svgMemWriter) svgMemWriter.textContent = simState.lastWriter ? `最後寫入：${simState.lastWriter}` : `最後寫入：初值`;
+        if (svgMemBox) {
+          svgMemBox.setAttribute('class', simState.lastWriteLost ? 'svg-box-active-error' : 'svg-box');
+        }
+
+        const critCount = simState.threads.filter(function (t) { return t.status === 'CRITICAL'; }).length;
+        const svgCsBox = document.getElementById('svg-node-cs');
+        const svgCsCount = document.getElementById('svg-cs-count');
+        const svgCsNote = document.getElementById('svg-cs-note');
+        if (svgCsCount) svgCsCount.textContent = String(critCount);
+        if (svgCsNote) svgCsNote.textContent = critCount > 1 ? `警告：${critCount} 條執行緒同時進入！` : `目前同時進入執行緒：${critCount}`;
+        if (svgCsBox) {
+          svgCsBox.setAttribute('class', critCount > 1 ? 'svg-box-active-error' : (critCount === 1 ? 'svg-box-active-cyan' : 'svg-box'));
+        }
+
+        // Wait Queue Strip
+        const qSlots = document.getElementById('wait-queue-slots');
+        if (qSlots) {
+          if (simConfig.mode === 'nolock') {
+            qSlots.innerHTML = `<span class="queue-empty">[ 無鎖模式不使用等待佇列 ]</span>`;
+          } else if (simState.waitQueue.length === 0) {
+            qSlots.innerHTML = `<span class="queue-empty">[ 佇列為空 — 無執行緒阻塞 ]</span>`;
+          } else {
+            qSlots.innerHTML = simState.waitQueue.map(function (tid, idx) {
+              return `<span class="queue-node">#${idx + 1} ${tid} (BLOCKED)</span>`;
+            }).join('');
+          }
+        }
+
+        // Diagnosis Banner
+        const diagBanner = document.getElementById('diagnosis-banner');
+        const diagText = document.getElementById('diagnosis-text');
+        if (diagBanner) diagBanner.className = `diagnosis-banner ${simState.diagnosisSeverity}`;
+        if (diagText) diagText.textContent = simState.diagnosisText;
+      }
+
+      function renderThreads() {
+        const container = document.getElementById('threads-container');
+        if (!container) return;
+
+        container.innerHTML = simState.threads.map(function (t) {
+          const insts = buildInstructions(simConfig.mode, t.id, simConfig.delta);
+          const isStale = t.reg !== null && t.status !== 'DONE' && t.readCounterAtLoad !== simState.counter;
+
+          let cardClass = 'thread-card';
+          let chipClass = 'chip-muted';
+          let statusLabel = 'READY';
+          if (t.status === 'CRITICAL') {
+            cardClass += ' is-critical';
+            chipClass = 'chip-cyan';
+            statusLabel = 'CRITICAL SECTION';
+          } else if (t.status === 'BLOCKED') {
+            cardClass += ' is-blocked';
+            chipClass = 'chip-amber';
+            statusLabel = 'BLOCKED (等待鎖)';
+          } else if (t.status === 'DONE') {
+            cardClass += ' is-done';
+            chipClass = 'chip-sage';
+            statusLabel = 'DONE';
+          }
+
+          const instRows = insts.map(function (inst, idx) {
+            let itemClass = 'inst-item';
+            let marker = '·';
+            if (idx < t.pc) {
+              itemClass += ' is-done';
+              marker = '✓';
+            } else if (idx === t.pc) {
+              if (t.status === 'BLOCKED') {
+                itemClass += ' is-blocked';
+                marker = '⏸';
+              } else {
+                itemClass += ' is-next';
+                marker = '▶';
+              }
+            }
+            return `
+              <li class="${itemClass}">
+                <span>${marker} 0${idx + 1} ${inst.text}</span>
+                <span>${idx < t.pc ? '已完成' : (idx === t.pc ? (t.status === 'BLOCKED' ? '等待中' : '下一步') : '')}</span>
+              </li>
+            `;
+          }).join('');
+
+          const nextInst = insts[t.pc];
+          let btnText = `${t.id} 已執行完成`;
+          let btnDisabled = false;
+          if (t.status === 'DONE') {
+            btnDisabled = true;
+          } else if (t.status === 'BLOCKED') {
+            btnText = `${t.id} 阻塞中（等待 ${simState.mutexOwner || 'Mutex'} 釋放）`;
+            btnDisabled = true;
+          } else if (nextInst) {
+            btnText = `單步執行 ${t.id}：${nextInst.op}`;
+          }
+
+          return `
+            <article class="${cardClass}">
+              <div class="thread-head">
+                <div class="thread-title">
+                  <span>${t.name}（${t.id}）</span>
+                </div>
+                <span class="status-chip ${chipClass}">${statusLabel}</span>
+              </div>
+
+              <div class="thread-reg-box">
+                <div>
+                  <div class="data-label">本地暫存器 ${t.regName}</div>
+                  ${isStale ? `<div class="data-label" style="color: var(--data-3);">⚠ 持有過時快照（讀取時 counter=${t.readCounterAtLoad}）</div>` : `<div class="data-label">PC = ${t.pc} / ${insts.length}</div>`}
+                </div>
+                <div class="reg-value${isStale ? ' is-stale' : ''}">${t.reg === null ? '-' : t.reg}</div>
+              </div>
+
+              <ul class="inst-list">${instRows}</ul>
+
+              <button type="button" class="btn ${t.status === 'CRITICAL' ? 'btn-primary' : ''}" onclick="stepSingleThread('${t.id}')" ${btnDisabled ? 'disabled' : ''}>
+                ${btnText}
+              </button>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderLogs() {
+        const tbody = document.getElementById('trace-table-body');
+        const filterEl = document.getElementById('select-log-filter');
+        const exportBtn = document.getElementById('btn-export-csv');
+        if (exportBtn) exportBtn.disabled = simState.logs.length === 0;
+        if (!tbody) return;
+
+        const filterMode = filterEl ? filterEl.value : 'all';
+        const rows = simState.logs.filter(function (log) {
+          if (filterMode === 'alerts') {
+            return log.tag !== 'LOAD' && log.tag !== 'ALU ADD';
+          }
+          return true;
+        });
+
+        if (rows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="7" style="text-align: center; color: var(--on-surface-variant);">尚無符合篩選條件的指令紀錄。</td></tr>`;
+          return;
+        }
+
+        tbody.innerHTML = rows.slice().reverse().map(function (r) {
+          return `
+            <tr>
+              <td class="num-cell">${r.step}</td>
+              <td><span class="mono-code">${r.threadId}</span></td>
+              <td style="font-family: var(--font-label); white-space: nowrap;">${r.instruction}</td>
+              <td class="num-cell">${r.regTransition}</td>
+              <td class="num-cell"><strong>${r.counterAfter}</strong></td>
+              <td style="font-family: var(--font-label);">${r.ownerAfter}</td>
+              <td><span class="status-chip ${r.tagType}">${r.tag}</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderRunsTable() {
+        const tbody = document.getElementById('runs-table-body');
+        if (!tbody) return;
+        if (recordedRuns.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--on-surface-variant);">尚無完整執行紀錄；完成一輪測試後將自動記於此處。</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = recordedRuns.map(function (run) {
+          const badge = run.passed
+            ? `<span class="status-chip chip-sage">Pass ✓</span>`
+            : `<span class="status-chip chip-error">Lost Update (-${run.lostCount})</span>`;
+          return `
+            <tr>
+              <td class="num-cell">${run.id}</td>
+              <td>${run.mode}</td>
+              <td class="num-cell">${run.threadCount}</td>
+              <td class="num-cell">${run.expected}</td>
+              <td class="num-cell"><strong>${run.actual}</strong></td>
+              <td>${badge}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      function renderPcLab() {
+        const modeSel = document.getElementById('pc-mode-select');
+        const capSel = document.getElementById('pc-cap-select');
+        if (modeSel) modeSel.value = pcState.syncEnabled ? 'sync' : 'unsafe';
+        if (capSel) capSel.value = String(pcState.capacity);
+
+        const chip = document.getElementById('pc-status-chip');
+        if (chip) {
+          chip.className = pcState.syncEnabled ? 'status-chip chip-sage' : 'status-chip chip-error';
+          chip.textContent = pcState.syncEnabled ? `Mutex + Semaphore 啟用中` : `Unsafe 無同步模式`;
+        }
+
+        const emptyEl = document.getElementById('pc-val-empty');
+        const fullEl = document.getElementById('pc-val-full');
+        const statsEl = document.getElementById('pc-val-stats');
+        const ptrEl = document.getElementById('pc-val-ptr');
+        if (emptyEl) emptyEl.textContent = String(pcState.emptySem);
+        if (fullEl) fullEl.textContent = String(pcState.fullSem);
+        if (statsEl) statsEl.textContent = `${pcState.produced} / ${pcState.consumed} / ${pcState.anomalies}`;
+        if (ptrEl) ptrEl.textContent = `in = ${pcState.inIdx}｜out = ${pcState.outIdx}`;
+
+        const slotsWrap = document.getElementById('pc-buffer-slots');
+        if (slotsWrap) {
+          slotsWrap.innerHTML = pcState.slots.map(function (slot, idx) {
+            const isIn = idx === pcState.inIdx;
+            const isOut = idx === pcState.outIdx;
+            let cls = 'buffer-slot';
+            if (slot) {
+              cls += slot.corrupt ? ' is-corrupt' : ' is-filled';
+            }
+            const ptrTags = [];
+            if (isIn) ptrTags.push(`<span class="status-chip chip-cyan">in</span>`);
+            if (isOut) ptrTags.push(`<span class="status-chip chip-amber">out</span>`);
+            return `
+              <div class="${cls}">
+                <span class="data-label">Slot ${idx}</span>
+                <strong style="font-family: var(--font-label);">${slot ? slot.label : 'EMPTY'}</strong>
+                <div class="slot-ptrs">${ptrTags.join('')}</div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const diag = document.getElementById('pc-diagnosis');
+        const diagText = document.getElementById('pc-diagnosis-text');
+        if (diag) diag.className = `diagnosis-banner ${pcState.lastSeverity}`;
+        if (diagText) diagText.textContent = pcState.lastMessage;
+      }
+
+      // =========================================================
+      // State Persistence (Gemini Notebook Shim API)
+      // =========================================================
+      async function persistAppState() {
+        if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== 'function') return;
+        try {
+          await window.notebookAppApi.setAppState({
+            simConfig: simConfig,
+            simState: simState,
+            scriptQueue: scriptQueue,
+            activePresetName: activePresetName,
+            recordedRuns: recordedRuns,
+            pcState: pcState
+          });
+        } catch (err) {
+          // Graceful fallback if host rejects transient write
+        }
+      }
+
+      async function restoreAppState() {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+          try {
+            const saved = await window.notebookAppApi.getAppState();
+            if (saved && saved.simConfig && saved.simState) {
+              simConfig = { ...DEFAULT_CONFIG, ...saved.simConfig };
+              simState = saved.simState;
+              scriptQueue = Array.isArray(saved.scriptQueue) ? saved.scriptQueue : buildDefaultAutoScript();
+              activePresetName = saved.activePresetName || ``;
+              recordedRuns = Array.isArray(saved.recordedRuns) ? saved.recordedRuns : [];
+              if (saved.pcState) {
+                pcState = saved.pcState;
+              }
+              return true;
+            }
+          } catch (err) {
+            return false;
+          }
+        }
+        return false;
+      }
+
+      // Expose inline HTML handlers cleanly on window
+      window.loadPreset = loadPreset;
+      window.setSyncMode = setSyncMode;
+      window.updateParamThreadCount = updateParamThreadCount;
+      window.updateParamInitial = updateParamInitial;
+      window.updateParamDelta = updateParamDelta;
+      window.updatePlaySpeed = updatePlaySpeed;
+      window.stepSingleThread = stepSingleThread;
+      window.stepRandomThread = stepRandomThread;
+      window.toggleAutoPlay = toggleAutoPlay;
+      window.undoLastStep = undoLastStep;
+      window.resetSimulation = resetSimulation;
+      window.clearRecordedRuns = clearRecordedRuns;
+      window.exportLogsCsv = exportLogsCsv;
+      window.renderLogs = renderLogs;
+      window.setPcSyncMode = setPcSyncMode;
+      window.setPcCapacity = setPcCapacity;
+      window.pcProduceStep = pcProduceStep;
+      window.pcConsumeStep = pcConsumeStep;
+      window.togglePcAuto = togglePcAuto;
+      window.resetPcLab = resetPcLab;
+
+      // Boot sequence
+      async function initApp() {
+        const restored = await restoreAppState();
+        if (!restored) {
+          simState = createFreshSimState(simConfig);
+          scriptQueue = buildDefaultAutoScript();
+          activePresetName = `預設：無鎖競爭測試（0 → 1）`;
+        }
+        syncControlsFromConfig();
+        renderAll();
+
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+        if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+          window.notebookAppApi.notifyAppReady();
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initApp);
+      } else {
+        initApp();
+      }
+    })();
+  </script>
+</body>
+</html>

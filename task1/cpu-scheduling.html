@@ -1,0 +1,2407 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="aurora">
+  <title>Task 1：CPU 排程模擬器｜OS Kernel Lab</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&family=Instrument+Sans:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* 1. Aurora core tokens */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Process color tokens harmonized with Aurora mineral palette */
+      --proc-1: #63c7d6;
+      --proc-2: #87d69b;
+      --proc-3: #e8b954;
+      --proc-4: #f08c70;
+      --proc-5: #95b8f2;
+      --proc-6: #c4a6e8;
+      --proc-7: #6fd4b5;
+      --proc-8: #e695b3;
+      --proc-9: #b8cf6b;
+      --proc-10: #7eb8d6;
+
+      --font-headline: 'Noto Sans TC', 'Instrument Sans', sans-serif;
+      --font-body: 'Noto Sans TC', 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans TC', monospace;
+
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --idle-stripe: repeating-linear-gradient(
+        -45deg,
+        color-mix(in srgb, var(--outline-variant) 55%, transparent) 0 6px,
+        transparent 6px 12px
+      );
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 14%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --sage-border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --cyan-border: 1px solid color-mix(in srgb, var(--primary) 42%, transparent);
+      --error-border: 1px solid color-mix(in srgb, var(--error) 45%, transparent);
+
+      /* 3. Shared design foundation tokens */
+      --positive: var(--tertiary);
+      --warning: var(--data-3);
+      --focus: var(--primary);
+
+      /* Focused Tool type scale */
+      --display-size: clamp(1.625rem, 1.3rem + 1.1vw, 2.125rem);
+      --headline-size: clamp(1.125rem, 1.02rem + 0.4vw, 1.35rem);
+      --subhead-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.12vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    a {
+      color: var(--primary);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1320px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Top Console Header */
+    .console-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--hairline);
+    }
+
+    .header-left {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      max-width: 68ch;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      width: fit-content;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .back-link:hover {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+      text-decoration: none;
+    }
+
+    .page-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+
+    .page-subtitle {
+      margin: 0;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+      line-height: 1.55;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    /* Aurora Panel & Controls */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+    }
+
+    .mono-code {
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+    }
+
+    /* Hero KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+
+    .kpi-tile {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md) var(--space-lg);
+    }
+
+    .kpi-tile--primary {
+      border: var(--cyan-border);
+    }
+
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+
+    .kpi-tile--primary .kpi-value {
+      color: var(--primary);
+    }
+
+    .kpi-unit {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      margin-left: var(--space-xs);
+      font-weight: 400;
+    }
+
+    .kpi-meta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--tertiary);
+    }
+
+    .kpi-meta--neutral {
+      color: var(--on-surface-variant);
+    }
+
+    /* Main Asymmetric Workspace */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 390px) minmax(0, 1fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .sidebar-stack,
+    .canvas-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-lg);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-weight: 600;
+      font-size: var(--body-size);
+      cursor: pointer;
+      border: var(--hairline-strong);
+      background: transparent;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out),
+                  border-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  opacity var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--on-primary-container);
+      border-color: var(--on-primary-container);
+      color: var(--on-primary);
+    }
+
+    .btn-sm {
+      min-height: 38px;
+      padding: var(--space-xs) var(--space-sm);
+      font-size: var(--label-size);
+    }
+
+    .btn-danger-ghost {
+      min-width: 44px;
+      min-height: 44px;
+      padding: var(--space-xs);
+      border: var(--hairline);
+      color: var(--on-surface-variant);
+      background: var(--background);
+    }
+    .btn-danger-ghost:hover:not(:disabled) {
+      color: var(--error);
+      border-color: var(--error);
+      background: var(--error-tint);
+    }
+
+    /* Algorithm Segmented Control */
+    .algo-group {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .algo-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      color: var(--on-surface-variant);
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--dur-short) var(--ease-out),
+                  border-color var(--dur-short) var(--ease-out),
+                  color var(--dur-short) var(--ease-out);
+    }
+    .algo-btn:hover {
+      border-color: var(--outline);
+      color: var(--on-surface);
+    }
+    .algo-btn.is-active {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      color: var(--on-primary-container);
+    }
+
+    .algo-code {
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      font-weight: 600;
+      color: inherit;
+    }
+    .algo-sub {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .algo-btn.is-active .algo-sub {
+      color: var(--on-primary-container);
+    }
+
+    .algo-desc-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      line-height: 1.55;
+      margin-bottom: var(--space-md);
+    }
+    .algo-desc-box strong {
+      color: var(--on-surface);
+    }
+
+    /* Recessed Well & Form Inputs */
+    .well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    .quantum-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 88px;
+      gap: var(--space-md);
+      align-items: end;
+      transition: opacity var(--dur-short) var(--ease-out);
+    }
+    .quantum-row.is-inactive {
+      opacity: 0.48;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+    }
+
+    .num-input {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .num-input:hover:not(:disabled) {
+      border-color: var(--outline);
+    }
+    .num-input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--surface-container);
+    }
+    .num-input.is-invalid {
+      border-color: var(--error);
+      background: var(--error-tint);
+    }
+
+    .range-slider {
+      width: 100%;
+      min-height: 44px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Preset Strip */
+    .preset-section {
+      margin-top: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+    }
+
+    .preset-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-sm);
+      margin-top: var(--space-sm);
+    }
+
+    .preset-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+      color: var(--on-surface);
+      cursor: pointer;
+      text-align: left;
+      transition: border-color var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+    .preset-btn:hover {
+      border-color: var(--primary);
+      background: var(--surface-container-high);
+    }
+    .preset-btn.is-active {
+      border-color: var(--primary);
+      background: var(--cyan-tint);
+    }
+    .preset-tag {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      white-space: nowrap;
+    }
+
+    /* Process Editor Table */
+    .proc-list {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .proc-list-head {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 44px;
+      gap: var(--space-sm);
+      padding: 0 var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .proc-row {
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr) 44px;
+      gap: var(--space-sm);
+      align-items: center;
+      padding: var(--space-xs);
+      border-radius: var(--rounded);
+      background: var(--background);
+      border: var(--hairline);
+    }
+
+    .proc-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--body-size);
+      padding-left: var(--space-xs);
+    }
+
+    .proc-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: var(--rounded-full);
+      flex-shrink: 0;
+    }
+
+    .proc-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+    .proc-actions .btn {
+      flex: 1 1 auto;
+    }
+
+    .inline-message {
+      margin-top: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-size: var(--label-size);
+      display: none;
+    }
+    .inline-message.is-error {
+      display: block;
+      background: var(--error-tint);
+      border: var(--error-border);
+      color: var(--error);
+    }
+    .inline-message.is-info {
+      display: block;
+      background: var(--sage-tint);
+      border: var(--sage-border);
+      color: var(--tertiary);
+    }
+
+    /* Gantt Chart */
+    .gantt-well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      overflow-x: auto;
+    }
+
+    .gantt-canvas {
+      position: relative;
+      min-width: 100%;
+      padding-top: var(--space-sm);
+      padding-bottom: var(--space-xs);
+    }
+
+    .gantt-track {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      height: 62px;
+      border-radius: var(--rounded);
+      overflow: hidden;
+      border: var(--hairline);
+      background: var(--surface-container-low);
+    }
+
+    .gantt-seg {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-right: 1px solid var(--background);
+      padding: 0 2px;
+      cursor: pointer;
+      color: var(--on-primary);
+      font-family: var(--font-label);
+      font-weight: 600;
+      transition: filter var(--dur-micro) var(--ease-out), opacity var(--dur-micro) var(--ease-out);
+      overflow: hidden;
+    }
+    .gantt-seg:last-child {
+      border-right: none;
+    }
+    .gantt-seg:hover,
+    .gantt-seg.is-highlighted {
+      filter: brightness(1.12);
+    }
+    .gantt-seg.is-future {
+      opacity: 0.36;
+    }
+    .gantt-seg--idle {
+      background: var(--idle-stripe);
+      color: var(--on-surface-variant);
+      font-weight: 500;
+    }
+
+    .gantt-seg-pid {
+      font-size: var(--body-size);
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+    .gantt-seg-dur {
+      font-size: 0.6875rem;
+      opacity: 0.85;
+      white-space: nowrap;
+    }
+
+    .gantt-playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--on-surface);
+      pointer-events: none;
+      z-index: 4;
+      transition: left var(--dur-micro) var(--ease-out);
+    }
+    .gantt-playhead::before {
+      content: '';
+      position: absolute;
+      top: -6px;
+      left: -4px;
+      width: 10px;
+      height: 10px;
+      border-radius: var(--rounded-full);
+      background: var(--primary);
+      border: 2px solid var(--on-surface);
+    }
+
+    .gantt-ticks {
+      position: relative;
+      height: 24px;
+      margin-top: var(--space-xs);
+    }
+
+    .gantt-tick {
+      position: absolute;
+      top: 0;
+      transform: translateX(-50%);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+    }
+    .gantt-tick--first {
+      transform: translateX(0);
+    }
+    .gantt-tick--last {
+      transform: translateX(-100%);
+    }
+
+    .gantt-inspector {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding-top: var(--space-sm);
+      border-top: var(--hairline);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .gantt-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-md);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+    .legend-swatch--idle {
+      background: var(--idle-stripe);
+      border: var(--hairline);
+    }
+
+    /* Kernel Stepper & Ready Queue */
+    .stepper-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      margin-bottom: var(--space-md);
+    }
+
+    .transport-btns {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-xs);
+    }
+
+    .tick-readout {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .speed-select {
+      min-height: 38px;
+      padding: var(--space-xs) var(--space-lg) var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+    }
+
+    .kernel-state-grid {
+      display: grid;
+      grid-template-columns: minmax(210px, 0.85fr) minmax(0, 1.4fr);
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+
+    .kernel-card {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .cpu-core-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      background: var(--surface-container);
+      border: var(--hairline);
+      min-height: 58px;
+    }
+
+    .cpu-pid-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 4px var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-weight: 600;
+      color: var(--on-primary);
+    }
+
+    .cpu-pid-pill--idle {
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      border: var(--hairline);
+    }
+
+    .progress-bar-track {
+      width: 100%;
+      height: 6px;
+      border-radius: var(--rounded-full);
+      background: var(--surface-container-high);
+      overflow: hidden;
+    }
+    .progress-bar-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      background: var(--primary);
+      transition: width var(--dur-short) var(--ease-out);
+    }
+
+    .ready-queue-lane {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 58px;
+      padding: var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+    }
+
+    .queue-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: 4px var(--space-sm);
+      border-radius: var(--rounded);
+      background: var(--surface-container);
+      border: var(--hairline-strong);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+      animation: chipIn var(--dur-short) var(--ease-out);
+    }
+    @keyframes chipIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .queue-empty {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .kernel-log-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: var(--rounded);
+      border: var(--hairline);
+      background: var(--background);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--body-size);
+    }
+
+    th, td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+    }
+
+    th:first-child,
+    td:first-child {
+      text-align: left;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr {
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    tbody tr:hover,
+    tbody tr.is-active-row {
+      background: var(--surface-container);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: var(--sage-border);
+      border-radius: var(--rounded);
+      padding: 2px var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+    }
+
+    .status-chip--cyan {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: var(--cyan-border);
+    }
+
+    .status-chip--neutral {
+      background: var(--surface-container-high);
+      color: var(--on-surface-variant);
+      border: var(--hairline);
+    }
+
+    /* Comparison mini-bar */
+    .cmp-cell {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: var(--space-sm);
+      min-width: 110px;
+    }
+    .cmp-bar-bg {
+      width: 56px;
+      height: 6px;
+      border-radius: var(--rounded-full);
+      background: var(--surface-container-high);
+      overflow: hidden;
+    }
+    .cmp-bar-fill {
+      height: 100%;
+      border-radius: var(--rounded-full);
+      background: var(--data-context);
+    }
+    .cmp-row-best .cmp-bar-fill {
+      background: var(--tertiary);
+    }
+    .cmp-row-current {
+      background: var(--surface-container);
+    }
+
+    .formula-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 1024px) {
+      .workspace-grid {
+        grid-template-columns: 1fr;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-md);
+      }
+      .kpi-grid {
+        grid-template-columns: 1fr;
+      }
+      .algo-group {
+        grid-template-columns: 1fr;
+      }
+      .kernel-state-grid {
+        grid-template-columns: 1fr;
+      }
+      .panel {
+        padding: var(--space-md);
+      }
+      .proc-list-head,
+      .proc-row {
+        grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) 44px;
+        gap: var(--space-xs);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- Top Header -->
+    <header class="console-header">
+      <div class="header-left">
+        <a href="../index.html" class="back-link">
+          <i data-lucide="arrow-left" width="16" height="16" aria-hidden="true"></i>
+          <span>返回專題首頁</span>
+        </a>
+        <h1 class="page-title">Task 1：CPU 排程模擬器</h1>
+        <p class="page-subtitle">
+          自訂程序到達時間與執行長度，切換 FCFS、非搶先式 SJF 與 Round Robin 排程演算法，透過甘特圖時間軸與 Ready Queue 單步追蹤觀察核心排程決策。
+        </p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-sm" onclick="exportSimulationCSV()">
+          <i data-lucide="download" width="15" height="15" aria-hidden="true"></i>
+          <span>匯出排程報表 CSV</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Primary Output Strip (Lead with the Answer) -->
+    <section class="kpi-grid" aria-label="核心效能指標摘要">
+      <article class="kpi-tile kpi-tile--primary">
+        <span class="data-label">平均等待時間 (Avg Waiting Time)</span>
+        <div class="kpi-value">
+          <span id="kpi-avg-wt">0.00</span><span class="kpi-unit">單位時間</span>
+        </div>
+        <span class="kpi-meta" id="kpi-wt-note">目前最佳基準比較</span>
+      </article>
+      <article class="kpi-tile">
+        <span class="data-label">平均周轉時間 (Avg Turnaround)</span>
+        <div class="kpi-value">
+          <span id="kpi-avg-tat">0.00</span><span class="kpi-unit">單位時間</span>
+        </div>
+        <span class="kpi-meta kpi-meta--neutral" id="kpi-tat-note">CT − AT 平均值</span>
+      </article>
+      <article class="kpi-tile">
+        <span class="data-label">平均回應時間 (Avg Response)</span>
+        <div class="kpi-value">
+          <span id="kpi-avg-rt">0.00</span><span class="kpi-unit">單位時間</span>
+        </div>
+        <span class="kpi-meta kpi-meta--neutral" id="kpi-rt-note">首次取得 CPU − AT</span>
+      </article>
+      <article class="kpi-tile">
+        <span class="data-label">CPU 使用率 / 上下文切換</span>
+        <div class="kpi-value">
+          <span id="kpi-cpu-util">100.0%</span>
+        </div>
+        <span class="kpi-meta kpi-meta--neutral" id="kpi-ctx-note">切換 0 次 · 總時間 0</span>
+      </article>
+    </section>
+
+    <!-- Main Asymmetric Workspace -->
+    <div class="workspace-grid">
+      <!-- Left Sidebar: Controls & Inputs -->
+      <aside class="sidebar-stack" aria-label="排程參數與程序設定">
+        <!-- Algorithm & Quantum Panel -->
+        <section class="panel">
+          <div class="section-head">
+            <h2 class="section-title">排程演算法設定</h2>
+            <span class="data-label mono-code" id="active-algo-badge">FCFS</span>
+          </div>
+
+          <div class="algo-group" role="radiogroup" aria-label="選擇 CPU 排程演算法">
+            <button type="button" class="algo-btn is-active" id="btn-algo-FCFS" onclick="selectAlgorithm('FCFS')" aria-pressed="true">
+              <span class="algo-code">FCFS</span>
+              <span class="algo-sub">先來先服務</span>
+            </button>
+            <button type="button" class="algo-btn" id="btn-algo-SJF" onclick="selectAlgorithm('SJF')" aria-pressed="false">
+              <span class="algo-code">SJF</span>
+              <span class="algo-sub">最短優先·非搶先</span>
+            </button>
+            <button type="button" class="algo-btn" id="btn-algo-RR" onclick="selectAlgorithm('RR')" aria-pressed="false">
+              <span class="algo-code">RR</span>
+              <span class="algo-sub">輪流排程</span>
+            </button>
+          </div>
+
+          <div class="algo-desc-box" id="algo-desc-box">
+            <strong>FCFS（First-Come, First-Served）</strong>：依程序到達 Ready Queue 的先後順序執行，不可搶先。實作簡單但容易受長程序影響產生護衛效應。
+          </div>
+
+          <div class="well">
+            <div class="quantum-row is-inactive" id="quantum-control-row">
+              <div class="field-group">
+                <label class="field-label" for="quantum-slider">
+                  Time Quantum 時間配額 (q) — 僅 RR 模式啟用
+                </label>
+                <input
+                  type="range"
+                  id="quantum-slider"
+                  class="range-slider"
+                  min="1"
+                  max="12"
+                  step="1"
+                  value="2"
+                  oninput="onQuantumSlider(this.value)"
+                >
+              </div>
+              <div class="field-group">
+                <label class="field-label" for="quantum-number">配額數值</label>
+                <input
+                  type="number"
+                  id="quantum-number"
+                  class="num-input"
+                  min="1"
+                  max="50"
+                  step="1"
+                  value="2"
+                  oninput="onQuantumNumber(this.value)"
+                >
+              </div>
+            </div>
+          </div>
+
+          <div class="preset-section">
+            <span class="data-label">預設測試案例（一鍵載入驗證）</span>
+            <div class="preset-grid">
+              <button type="button" class="preset-btn is-active" id="preset-btn-A" onclick="loadPreset('A')">
+                <span>測試組 A：護衛效應對照</span>
+                <span class="preset-tag">4 程序</span>
+              </button>
+              <button type="button" class="preset-btn" id="preset-btn-B" onclick="loadPreset('B')">
+                <span>測試組 B：交錯到達與 CPU 空閒</span>
+                <span class="preset-tag">IDLE 模擬</span>
+              </button>
+              <button type="button" class="preset-btn" id="preset-btn-C" onclick="loadPreset('C')">
+                <span>測試組 C：RR 時間配額敏感度</span>
+                <span class="preset-tag">短長混合</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Process Input Table Panel -->
+        <section class="panel">
+          <div class="section-head">
+            <h2 class="section-title">程序參數清單</h2>
+            <span class="data-label" id="proc-count-label">共 4 個程序</span>
+          </div>
+
+          <div class="proc-list-head" aria-hidden="true">
+            <span>程序</span>
+            <span>到達時間 AT</span>
+            <span>執行時間 BT</span>
+            <span>操作</span>
+          </div>
+
+          <div class="proc-list" id="proc-list"></div>
+
+          <div id="input-message" class="inline-message" role="status" aria-live="polite"></div>
+
+          <div class="proc-actions">
+            <button type="button" class="btn btn-primary" id="btn-add-proc" onclick="addProcess()">
+              <i data-lucide="plus" width="16" height="16" aria-hidden="true"></i>
+              <span>新增程序</span>
+            </button>
+            <button type="button" class="btn" id="btn-reset-proc" onclick="resetToDefault(this)">
+              <i data-lucide="rotate-ccw" width="15" height="15" aria-hidden="true"></i>
+              <span>重設預設</span>
+            </button>
+          </div>
+        </section>
+      </aside>
+
+      <!-- Right Main Interactive Canvas -->
+      <div class="canvas-stack">
+        <!-- Gantt Chart Panel -->
+        <section class="panel" aria-label="甘特圖時間軸">
+          <div class="section-head">
+            <h2 class="section-title">Gantt Chart 排程甘特圖</h2>
+            <span class="data-label" id="gantt-algo-summary">目前演算法：FCFS · 總跨度 16 單位</span>
+          </div>
+
+          <div class="gantt-well">
+            <div class="gantt-canvas" id="gantt-canvas">
+              <div class="gantt-track" id="gantt-track"></div>
+              <div class="gantt-ticks" id="gantt-ticks"></div>
+            </div>
+          </div>
+
+          <div class="gantt-inspector">
+            <div id="gantt-hover-info">點擊或懸停甘特圖區段，即可跳轉時間軸並檢視執行細節。</div>
+            <div class="gantt-legend" id="gantt-legend"></div>
+          </div>
+        </section>
+
+        <!-- Step-by-Step Kernel Playback & Ready Queue -->
+        <section class="panel" aria-label="單步執行與 Ready Queue 追蹤">
+          <div class="section-head">
+            <h2 class="section-title">Ready Queue 動態佇列與單步模擬</h2>
+            <span class="data-label">同步對應甘特圖播放指標</span>
+          </div>
+
+          <div class="stepper-controls">
+            <div class="transport-btns">
+              <button type="button" class="btn btn-sm" onclick="stepTo(0)" aria-label="跳回起始時間 t=0">
+                <i data-lucide="skip-back" width="15" height="15" aria-hidden="true"></i>
+                <span>起點</span>
+              </button>
+              <button type="button" class="btn btn-sm" onclick="stepDelta(-1)" aria-label="退回一個時間單位">
+                <i data-lucide="chevron-left" width="15" height="15" aria-hidden="true"></i>
+                <span>上一步</span>
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-play-toggle" onclick="togglePlay()">
+                <i data-lucide="play" width="15" height="15" aria-hidden="true"></i>
+                <span id="play-btn-text">自動播放</span>
+              </button>
+              <button type="button" class="btn btn-sm" onclick="stepDelta(1)" aria-label="前進一步">
+                <span>下一步</span>
+                <i data-lucide="chevron-right" width="15" height="15" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="btn btn-sm" onclick="stepToEnd()" aria-label="跳至完成狀態">
+                <span>結束</span>
+                <i data-lucide="skip-forward" width="15" height="15" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            <div class="tick-readout">
+              <span id="tick-display">t = 0 / 16</span>
+              <div class="field-group" style="flex-direction: row; align-items: center; gap: var(--space-xs);">
+                <label class="field-label" for="playback-speed">速度</label>
+                <select id="playback-speed" class="speed-select" onchange="onSpeedChange(this.value)">
+                  <option value="950">0.5x</option>
+                  <option value="520" selected>1x</option>
+                  <option value="240">2x</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="kernel-state-grid">
+            <div class="kernel-card">
+              <span class="data-label">CPU 執行核心狀態</span>
+              <div class="cpu-core-box" id="cpu-core-box"></div>
+              <div class="progress-bar-track" aria-hidden="true">
+                <div class="progress-bar-fill" id="cpu-progress-fill" style="width: 0%;"></div>
+              </div>
+              <span class="data-label" id="cpu-core-sub">剩餘執行時間：—</span>
+            </div>
+
+            <div class="kernel-card">
+              <span class="data-label" id="ready-queue-title">Ready Queue 就緒佇列（依指派順序排列）</span>
+              <div class="ready-queue-lane" id="ready-queue-lane"></div>
+              <span class="data-label" id="queue-meta-line">已完成程序：無</span>
+            </div>
+          </div>
+
+          <div class="kernel-log-box" id="kernel-log-box" role="status" aria-live="polite"></div>
+        </section>
+
+        <!-- Per-Process Telemetry Table -->
+        <section class="panel" aria-label="各程序詳細效能表">
+          <div class="section-head">
+            <h2 class="section-title">程序效能明細表</h2>
+            <span class="data-label">單位：CPU 時間刻度</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>程序 PID</th>
+                  <th>到達 AT</th>
+                  <th>執行 BT</th>
+                  <th>首次執行</th>
+                  <th>完成 CT</th>
+                  <th>周轉 TAT</th>
+                  <th>等待 WT</th>
+                  <th>回應 RT</th>
+                  <th>狀態 (t=<span id="table-tick-ref">0</span>)</th>
+                </tr>
+              </thead>
+              <tbody id="process-metrics-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="formula-strip">
+            <span>周轉時間 TAT = CT − AT</span>
+            <span>等待時間 WT = TAT − BT</span>
+            <span>回應時間 RT = 首次取得 CPU − AT</span>
+          </div>
+        </section>
+
+        <!-- Cross-Algorithm Comparison Matrix -->
+        <section class="panel" aria-label="跨演算法即時比較">
+          <div class="section-head">
+            <h2 class="section-title">同組資料演算法橫向比較</h2>
+            <span class="data-label" id="cmp-subtitle">即時計算 FCFS、SJF 與 RR (q=2) 之效能差異</span>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>排程演算法</th>
+                  <th>平均等待時間 WT</th>
+                  <th>平均周轉時間 TAT</th>
+                  <th>平均回應時間 RT</th>
+                  <th>上下文切換</th>
+                  <th>評估標記</th>
+                </tr>
+              </thead>
+              <tbody id="comparison-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    const PRESETS = {
+      A: {
+        label: `測試組 A：護衛效應對照`,
+        algo: `FCFS`,
+        quantum: 2,
+        processes: [
+          { id: `P1`, at: 0, bt: 10 },
+          { id: `P2`, at: 0, bt: 2 },
+          { id: `P3`, at: 0, bt: 3 },
+          { id: `P4`, at: 1, bt: 1 }
+        ]
+      },
+      B: {
+        label: `測試組 B：交錯到達與 CPU 空閒`,
+        algo: `SJF`,
+        quantum: 2,
+        processes: [
+          { id: `P1`, at: 0, bt: 3 },
+          { id: `P2`, at: 5, bt: 4 },
+          { id: `P3`, at: 6, bt: 2 },
+          { id: `P4`, at: 7, bt: 1 }
+        ]
+      },
+      C: {
+        label: `測試組 C：RR 時間配額敏感度`,
+        algo: `RR`,
+        quantum: 2,
+        processes: [
+          { id: `P1`, at: 0, bt: 6 },
+          { id: `P2`, at: 1, bt: 4 },
+          { id: `P3`, at: 2, bt: 2 },
+          { id: `P4`, at: 3, bt: 5 }
+        ]
+      }
+    };
+
+    const ALGO_DESCRIPTIONS = {
+      FCFS: `<strong>FCFS（First-Come, First-Served）</strong>：依程序到達 Ready Queue 的先後順序執行，不可搶先。實作簡單，但長程序在前會導致短程序等待過久（護衛效應）。`,
+      SJF: `<strong>SJF（Shortest-Job-First·非搶先式）</strong>：每當 CPU 空閒時，從已到達的 Ready Queue 中挑選 Burst Time 最短的程序執行；能達到理論最小平均等待時間，但可能造成長程序飢餓。`,
+      RR: `<strong>RR（Round Robin·輪流排程）</strong>：為每位程序分配固定時間配額 q。時間到仍未完成則搶先放回 Ready Queue 尾端，提供極佳的互動回應時間（Response Time）。`
+    };
+
+    const PROC_COLORS = [
+      `var(--proc-1)`, `var(--proc-2)`, `var(--proc-3)`, `var(--proc-4)`,
+      `var(--proc-5)`, `var(--proc-6)`, `var(--proc-7)`, `var(--proc-8)`,
+      `var(--proc-9)`, `var(--proc-10)`
+    ];
+
+    const MAX_PROCESSES = 10;
+
+    let appState = {
+      algo: `FCFS`,
+      quantum: 2,
+      activePreset: `A`,
+      processes: PRESETS.A.processes.map((p, idx) => ({ ...p, colorIdx: idx }))
+    };
+
+    let currentResult = null;
+    let currentTick = 0;
+    let playTimer = null;
+    let playSpeedMs = 520;
+    let highlightedPid = null;
+
+    function getProcColor(colorIdx) {
+      return PROC_COLORS[colorIdx % PROC_COLORS.length];
+    }
+
+    function cloneProcs(list) {
+      return list.map((p, idx) => ({
+        id: p.id,
+        at: Math.max(0, Math.min(50, Math.floor(Number(p.at) || 0))),
+        bt: Math.max(1, Math.min(50, Math.floor(Number(p.bt) || 1))),
+        colorIdx: typeof p.colorIdx === `number` ? p.colorIdx : idx
+      }));
+    }
+
+    /* Core Discrete-Tick CPU Scheduling Engine */
+    function simulateScheduling(rawProcesses, algo, quantumVal) {
+      const quantum = Math.max(1, Math.floor(Number(quantumVal) || 1));
+      const procs = rawProcesses.map((p, idx) => ({
+        id: p.id,
+        inputIdx: idx,
+        colorIdx: p.colorIdx,
+        at: p.at,
+        bt: p.bt,
+        rem: p.bt,
+        firstStart: null,
+        ct: null
+      }));
+
+      const n = procs.length;
+      if (n === 0) {
+        return {
+          segments: [],
+          perProcess: [],
+          timeline: [],
+          summary: { avgWT: 0, avgTAT: 0, avgRT: 0, cpuUtil: 0, throughput: 0, totalTime: 0, idleTime: 0, contextSwitches: 0 }
+        };
+      }
+
+      let t = 0;
+      let completedCount = 0;
+      let running = null;
+      let qUsed = 0;
+      const readyQueue = [];
+      const enqueuedSet = new Set();
+      const completedIds = [];
+      const timeline = [];
+      const segments = [];
+      let contextSwitches = 0;
+      let lastNonIdlePid = null;
+      let idleTime = 0;
+
+      function enqueueArrivalsAt(tick, events) {
+        const arrivals = procs
+          .filter((p) => p.at === tick && !enqueuedSet.has(p.id) && p.ct === null)
+          .sort((a, b) => a.inputIdx - b.inputIdx);
+        for (let i = 0; i < arrivals.length; i++) {
+          const p = arrivals[i];
+          readyQueue.push(p);
+          enqueuedSet.add(p.id);
+          events.push(`${p.id} 到達系統（AT=${p.at}, BT=${p.bt}），進入 Ready Queue。`);
+        }
+      }
+
+      function sortReadyQueueForAlgo() {
+        if (algo === `FCFS`) {
+          readyQueue.sort((a, b) => (a.at - b.at) || (a.inputIdx - b.inputIdx));
+        } else if (algo === `SJF`) {
+          readyQueue.sort((a, b) => (a.bt - b.bt) || (a.at - b.at) || (a.inputIdx - b.inputIdx));
+        }
+      }
+
+      while (completedCount < n) {
+        const events = [];
+
+        /* 1. Enqueue newly arrived processes at tick t */
+        enqueueArrivalsAt(t, events);
+
+        /* 2. Check RR quantum expiration from previous tick if running still exists */
+        if (algo === `RR` && running !== null && qUsed >= quantum) {
+          events.push(`${running.id} 用盡時間配額 q=${quantum}（剩餘 ${running.rem}），被搶先並排回 Ready Queue 尾端。`);
+          readyQueue.push(running);
+          running = null;
+          qUsed = 0;
+        }
+
+        /* 3. Pick next process if CPU is free */
+        if (running === null) {
+          if (algo === `FCFS` || algo === `SJF`) {
+            sortReadyQueueForAlgo();
+          }
+          if (readyQueue.length > 0) {
+            running = readyQueue.shift();
+            qUsed = 0;
+            if (running.firstStart === null) {
+              running.firstStart = t;
+            }
+            if (lastNonIdlePid !== null && lastNonIdlePid !== running.id) {
+              contextSwitches++;
+            }
+            lastNonIdlePid = running.id;
+            const reason = algo === `SJF`
+              ? `依 SJF 選擇最短工作（BT=${running.bt}）`
+              : algo === `RR`
+                ? `依 RR 從佇列前端指派（配額 q=${quantum}）`
+                : `依 FCFS 先到先服務指派`;
+            events.push(`排程器指派 ${running.id} 進入 CPU（${reason}）。`);
+          }
+        }
+
+        /* 4. Record snapshot during [t, t+1) */
+        if (running === null) {
+          idleTime++;
+          events.push(`Ready Queue 為空，CPU 處於 IDLE 等待下一個程序到達。`);
+          if (segments.length > 0 && segments[segments.length - 1].isIdle) {
+            segments[segments.length - 1].end = t + 1;
+          } else {
+            segments.push({ pid: `IDLE`, colorIdx: -1, start: t, end: t + 1, isIdle: true });
+          }
+          timeline.push({
+            t: t,
+            running: null,
+            readyQueue: [],
+            completed: [...completedIds],
+            events: events
+          });
+        } else {
+          const remBefore = running.rem;
+          const remAfter = remBefore - 1;
+          const qNext = qUsed + 1;
+
+          /* Merge contiguous blocks for FCFS/SJF, or split per RR dispatch slice */
+          const lastSeg = segments[segments.length - 1];
+          const canMerge = lastSeg && !lastSeg.isIdle && lastSeg.pid === running.id && (algo !== `RR` || qUsed > 0);
+          if (canMerge) {
+            lastSeg.end = t + 1;
+          } else {
+            segments.push({ pid: running.id, colorIdx: running.colorIdx, start: t, end: t + 1, isIdle: false });
+          }
+
+          timeline.push({
+            t: t,
+            running: {
+              id: running.id,
+              colorIdx: running.colorIdx,
+              bt: running.bt,
+              remBefore: remBefore,
+              remAfter: remAfter,
+              qUsed: qNext,
+              qLimit: algo === `RR` ? quantum : running.bt
+            },
+            readyQueue: readyQueue.map((p) => ({
+              id: p.id,
+              colorIdx: p.colorIdx,
+              at: p.at,
+              bt: p.bt,
+              rem: p.rem
+            })),
+            completed: [...completedIds],
+            events: events
+          });
+
+          running.rem = remAfter;
+          qUsed = qNext;
+
+          if (running.rem === 0) {
+            running.ct = t + 1;
+            completedIds.push(running.id);
+            completedCount++;
+            timeline[timeline.length - 1].events.push(`於 t=${t + 1} 時 ${running.id} 執行完畢並釋放 CPU。`);
+            running = null;
+            qUsed = 0;
+          }
+        }
+
+        t++;
+        if (t > 2000) break;
+      }
+
+      /* Final completion snapshot at t = totalTime */
+      timeline.push({
+        t: t,
+        running: null,
+        readyQueue: [],
+        completed: [...completedIds],
+        events: [`所有 ${n} 個程序已於 t=${t} 全部執行完畢。`]
+      });
+
+      const perProcess = procs.map((p) => {
+        const tat = p.ct - p.at;
+        const wt = tat - p.bt;
+        const rt = p.firstStart - p.at;
+        return {
+          id: p.id,
+          colorIdx: p.colorIdx,
+          at: p.at,
+          bt: p.bt,
+          firstStart: p.firstStart,
+          ct: p.ct,
+          tat: tat,
+          wt: wt,
+          rt: rt
+        };
+      });
+
+      const sumWT = perProcess.reduce((acc, p) => acc + p.wt, 0);
+      const sumTAT = perProcess.reduce((acc, p) => acc + p.tat, 0);
+      const sumRT = perProcess.reduce((acc, p) => acc + p.rt, 0);
+      const totalTime = t;
+      const busyTime = totalTime - idleTime;
+
+      return {
+        segments: segments,
+        perProcess: perProcess,
+        timeline: timeline,
+        summary: {
+          avgWT: sumWT / n,
+          avgTAT: sumTAT / n,
+          avgRT: sumRT / n,
+          cpuUtil: totalTime > 0 ? (busyTime / totalTime) * 100 : 0,
+          throughput: totalTime > 0 ? n / totalTime : 0,
+          totalTime: totalTime,
+          idleTime: idleTime,
+          contextSwitches: contextSwitches
+        }
+      };
+    }
+
+    function showInputMessage(msg, type) {
+      const box = document.getElementById(`input-message`);
+      if (!box) return;
+      if (!msg) {
+        box.className = `inline-message`;
+        box.textContent = ``;
+        return;
+      }
+      box.className = type === `error` ? `inline-message is-error` : `inline-message is-info`;
+      box.textContent = msg;
+    }
+
+    function renderProcessInputs() {
+      const listEl = document.getElementById(`proc-list`);
+      const countEl = document.getElementById(`proc-count-label`);
+      const addBtn = document.getElementById(`btn-add-proc`);
+      if (!listEl) return;
+
+      if (countEl) countEl.textContent = `共 ${appState.processes.length} 個程序`;
+      if (addBtn) addBtn.disabled = appState.processes.length >= MAX_PROCESSES;
+
+      listEl.innerHTML = appState.processes.map((p, idx) => `
+        <div class="proc-row">
+          <div class="proc-badge">
+            <span class="proc-dot" style="background: ${getProcColor(p.colorIdx)};"></span>
+            <span>${p.id}</span>
+          </div>
+          <input
+            type="number"
+            class="num-input"
+            aria-label="${p.id} 到達時間"
+            min="0"
+            max="50"
+            step="1"
+            value="${p.at}"
+            oninput="updateProcessField(${idx}, 'at', this)"
+          >
+          <input
+            type="number"
+            class="num-input"
+            aria-label="${p.id} 執行時間"
+            min="1"
+            max="50"
+            step="1"
+            value="${p.bt}"
+            oninput="updateProcessField(${idx}, 'bt', this)"
+          >
+          <button
+            type="button"
+            class="btn btn-danger-ghost"
+            aria-label="刪除 ${p.id}"
+            onclick="removeProcess(${idx})"
+            ${appState.processes.length <= 1 ? `disabled` : ``}
+          >
+            <i data-lucide="trash-2" width="15" height="15" aria-hidden="true"></i>
+          </button>
+        </div>
+      `).join(``);
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderAlgoControls() {
+      const algos = [`FCFS`, `SJF`, `RR`];
+      for (let i = 0; i < algos.length; i++) {
+        const a = algos[i];
+        const btn = document.getElementById(`btn-algo-${a}`);
+        if (btn) {
+          const active = appState.algo === a;
+          btn.classList.toggle(`is-active`, active);
+          btn.setAttribute(`aria-pressed`, active ? `true` : `false`);
+        }
+      }
+
+      const badge = document.getElementById(`active-algo-badge`);
+      if (badge) {
+        badge.textContent = appState.algo === `RR` ? `RR (q=${appState.quantum})` : appState.algo;
+      }
+
+      const desc = document.getElementById(`algo-desc-box`);
+      if (desc) desc.innerHTML = ALGO_DESCRIPTIONS[appState.algo] || ``;
+
+      const qRow = document.getElementById(`quantum-control-row`);
+      const qSlider = document.getElementById(`quantum-slider`);
+      const qNum = document.getElementById(`quantum-number`);
+      if (qRow) qRow.classList.toggle(`is-inactive`, appState.algo !== `RR`);
+      if (qSlider) qSlider.value = Math.min(12, appState.quantum);
+      if (qNum) qNum.value = appState.quantum;
+
+      const presetKeys = [`A`, `B`, `C`];
+      for (let i = 0; i < presetKeys.length; i++) {
+        const k = presetKeys[i];
+        const pBtn = document.getElementById(`preset-btn-${k}`);
+        if (pBtn) pBtn.classList.toggle(`is-active`, appState.activePreset === k);
+      }
+    }
+
+    function renderKPIs(res, cmpResults) {
+      const s = res.summary;
+      const wtEl = document.getElementById(`kpi-avg-wt`);
+      const tatEl = document.getElementById(`kpi-avg-tat`);
+      const rtEl = document.getElementById(`kpi-avg-rt`);
+      const utilEl = document.getElementById(`kpi-cpu-util`);
+      const wtNote = document.getElementById(`kpi-wt-note`);
+      const ctxNote = document.getElementById(`kpi-ctx-note`);
+
+      if (wtEl) wtEl.textContent = s.avgWT.toFixed(2);
+      if (tatEl) tatEl.textContent = s.avgTAT.toFixed(2);
+      if (rtEl) rtEl.textContent = s.avgRT.toFixed(2);
+      if (utilEl) utilEl.textContent = `${s.cpuUtil.toFixed(1)}%`;
+      if (ctxNote) ctxNote.textContent = `切換 ${s.contextSwitches} 次 · 總時間 ${s.totalTime}`;
+
+      if (wtNote && cmpResults) {
+        const bestWT = Math.min(...cmpResults.map((r) => r.summary.avgWT));
+        if (Math.abs(s.avgWT - bestWT) < 0.001) {
+          wtNote.textContent = `此組資料中平均等待時間最低`;
+        } else {
+          const diff = (s.avgWT - bestWT).toFixed(2);
+          wtNote.textContent = `較最低等待演算法多 +${diff} 單位`;
+        }
+      }
+    }
+
+    function renderGanttChart(res) {
+      const canvas = document.getElementById(`gantt-canvas`);
+      const track = document.getElementById(`gantt-track`);
+      const ticksEl = document.getElementById(`gantt-ticks`);
+      const summaryEl = document.getElementById(`gantt-algo-summary`);
+      const legendEl = document.getElementById(`gantt-legend`);
+      if (!canvas || !track || !ticksEl) return;
+
+      const total = res.summary.totalTime;
+      const algoLabel = appState.algo === `RR` ? `RR (q=${appState.quantum})` : appState.algo;
+      if (summaryEl) {
+        summaryEl.textContent = `目前演算法：${algoLabel} · 總時間 ${total} 單位`;
+      }
+
+      if (total === 0) {
+        track.innerHTML = ``;
+        ticksEl.innerHTML = ``;
+        return;
+      }
+
+      canvas.style.minWidth = `max(100%, ${total * 28}px)`;
+
+      const segHtml = res.segments.map((seg, idx) => {
+        const widthPct = ((seg.end - seg.start) / total) * 100;
+        const dur = seg.end - seg.start;
+        const isFuture = seg.start >= currentTick && currentTick > 0 && currentTick < total;
+        const isHl = highlightedPid && seg.pid === highlightedPid;
+        const bgStyle = seg.isIdle ? `` : `background: ${getProcColor(seg.colorIdx)};`;
+        const classes = [
+          `gantt-seg`,
+          seg.isIdle ? `gantt-seg--idle` : ``,
+          isFuture ? `is-future` : ``,
+          isHl ? `is-highlighted` : ``
+        ].filter(Boolean).join(` `);
+
+        return `
+          <button
+            type="button"
+            class="${classes}"
+            style="width: ${widthPct}%; ${bgStyle}"
+            onclick="inspectSegment(${idx})"
+            onmouseenter="previewSegment(${idx})"
+            onmouseleave="resetHoverInfo()"
+            aria-label="${seg.isIdle ? `CPU 空閒` : seg.pid}，時間 ${seg.start} 到 ${seg.end}，持續 ${dur} 單位"
+          >
+            <span class="gantt-seg-pid">${seg.pid}</span>
+            <span class="gantt-seg-dur">${dur}u</span>
+          </button>
+        `;
+      }).join(``);
+
+      const playheadPct = Math.min(100, Math.max(0, (currentTick / total) * 100));
+      track.innerHTML = `${segHtml}<div class="gantt-playhead" style="left: ${playheadPct}%;"></div>`;
+
+      /* Collect boundary ticks without overlapping labels */
+      const boundaries = [0];
+      for (let i = 0; i < res.segments.length; i++) {
+        const end = res.segments[i].end;
+        if (boundaries[boundaries.length - 1] !== end) {
+          boundaries.push(end);
+        }
+      }
+
+      const tickHtml = boundaries.map((b, i) => {
+        const pct = (b / total) * 100;
+        const cls = i === 0
+          ? `gantt-tick gantt-tick--first`
+          : i === boundaries.length - 1
+            ? `gantt-tick gantt-tick--last`
+            : `gantt-tick`;
+        return `<span class="${cls}" style="left: ${pct}%;">${b}</span>`;
+      }).join(``);
+      ticksEl.innerHTML = tickHtml;
+
+      if (legendEl) {
+        const procLegend = appState.processes.map((p) => `
+          <span class="legend-item">
+            <span class="legend-swatch" style="background: ${getProcColor(p.colorIdx)};"></span>
+            <span>${p.id}</span>
+          </span>
+        `).join(``);
+        const idleLegend = res.summary.idleTime > 0
+          ? `<span class="legend-item"><span class="legend-swatch legend-swatch--idle"></span><span>IDLE</span></span>`
+          : ``;
+        legendEl.innerHTML = procLegend + idleLegend;
+      }
+    }
+
+    function renderStepperState(res) {
+      const total = res.summary.totalTime;
+      const snap = res.timeline[Math.min(currentTick, res.timeline.length - 1)];
+      const tickDisp = document.getElementById(`tick-display`);
+      const cpuBox = document.getElementById(`cpu-core-box`);
+      const cpuFill = document.getElementById(`cpu-progress-fill`);
+      const cpuSub = document.getElementById(`cpu-core-sub`);
+      const queueLane = document.getElementById(`ready-queue-lane`);
+      const queueMeta = document.getElementById(`queue-meta-line`);
+      const logBox = document.getElementById(`kernel-log-box`);
+      const tableTick = document.getElementById(`table-tick-ref`);
+
+      if (tickDisp) tickDisp.textContent = `t = ${currentTick} / ${total}`;
+      if (tableTick) tableTick.textContent = String(currentTick);
+
+      if (!snap) return;
+
+      if (cpuBox && cpuFill && cpuSub) {
+        if (snap.running) {
+          const r = snap.running;
+          const doneUnits = r.bt - r.remBefore + 1;
+          const pct = Math.min(100, Math.round((doneUnits / r.bt) * 100));
+          const quantumTag = appState.algo === `RR` ? `配額 ${r.qUsed}/${r.qLimit}` : `連續執行中`;
+          cpuBox.innerHTML = `
+            <span class="cpu-pid-pill" style="background: ${getProcColor(r.colorIdx)};">${r.id}</span>
+            <span class="data-label">${quantumTag} · [t=${currentTick}→${currentTick + 1}]</span>
+          `;
+          cpuFill.style.width = `${pct}%`;
+          cpuFill.style.background = getProcColor(r.colorIdx);
+          cpuSub.textContent = `執行前剩餘 ${r.remBefore} → 本拍後剩餘 ${r.remAfter}（總 BT=${r.bt}）`;
+        } else {
+          const isFinished = currentTick >= total;
+          cpuBox.innerHTML = `
+            <span class="cpu-pid-pill cpu-pid-pill--idle">${isFinished ? `DONE` : `IDLE`}</span>
+            <span class="data-label">${isFinished ? `所有程序排程結束` : `等待程序到達`}</span>
+          `;
+          cpuFill.style.width = isFinished ? `100%` : `0%`;
+          cpuFill.style.background = `var(--tertiary)`;
+          cpuSub.textContent = isFinished ? `總執行時間 ${total} 單位已完成` : `CPU 目前閒置無工作`;
+        }
+      }
+
+      if (queueLane && queueMeta) {
+        if (snap.readyQueue.length === 0) {
+          queueLane.innerHTML = `<span class="queue-empty">目前 Ready Queue 無等待程序</span>`;
+        } else {
+          queueLane.innerHTML = snap.readyQueue.map((q, idx) => {
+            const detail = appState.algo === `SJF`
+              ? `BT=${q.bt}`
+              : appState.algo === `FCFS`
+                ? `AT=${q.at}`
+                : `剩 ${q.rem}/${q.bt}`;
+            return `
+              <span class="queue-chip">
+                <span class="proc-dot" style="background: ${getProcColor(q.colorIdx)};"></span>
+                <span>#${idx + 1} ${q.id}</span>
+                <span class="data-label">(${detail})</span>
+              </span>
+            `;
+          }).join(``);
+        }
+        queueMeta.textContent = snap.completed.length > 0
+          ? `已完成程序：${snap.completed.join(` → `)}`
+          : `已完成程序：無`;
+      }
+
+      if (logBox) {
+        logBox.innerHTML = snap.events.map((ev) => `<div>• [t=${snap.t}] ${ev}</div>`).join(``);
+      }
+    }
+
+    function renderMetricsTable(res) {
+      const tbody = document.getElementById(`process-metrics-tbody`);
+      if (!tbody) return;
+
+      const snap = res.timeline[Math.min(currentTick, res.timeline.length - 1)];
+      const runningId = snap && snap.running ? snap.running.id : null;
+      const readyIds = new Set(snap ? snap.readyQueue.map((q) => q.id) : []);
+      const doneIds = new Set(snap ? snap.completed : []);
+
+      tbody.innerHTML = res.perProcess.map((p) => {
+        let statusBadge = `<span class="status-chip status-chip--neutral">未到達</span>`;
+        if (doneIds.has(p.id) || currentTick >= p.ct) {
+          statusBadge = `<span class="status-chip">已完成</span>`;
+        } else if (runningId === p.id) {
+          statusBadge = `<span class="status-chip status-chip--cyan">執行中</span>`;
+        } else if (readyIds.has(p.id)) {
+          statusBadge = `<span class="status-chip status-chip--neutral">就緒等待</span>`;
+        }
+
+        const isActiveRow = runningId === p.id || highlightedPid === p.id;
+        return `
+          <tr class="${isActiveRow ? `is-active-row` : ``}" onclick="toggleHighlightPid('${p.id}')" onmouseenter="highlightPid('${p.id}')" onmouseleave="highlightPid(null)" style="cursor: pointer;">
+            <td>
+              <span class="proc-badge" style="padding-left: 0;">
+                <span class="proc-dot" style="background: ${getProcColor(p.colorIdx)};"></span>
+                <span>${p.id}</span>
+              </span>
+            </td>
+            <td>${p.at}</td>
+            <td>${p.bt}</td>
+            <td>${p.firstStart}</td>
+            <td>${p.ct}</td>
+            <td>${p.tat}</td>
+            <td><strong>${p.wt}</strong></td>
+            <td>${p.rt}</td>
+            <td>${statusBadge}</td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    function renderComparisonTable(cmpResults) {
+      const tbody = document.getElementById(`comparison-tbody`);
+      const subtitle = document.getElementById(`cmp-subtitle`);
+      if (!tbody) return;
+
+      if (subtitle) {
+        subtitle.textContent = `即時計算 FCFS、SJF 與 RR (q=${appState.quantum}) 之效能差異`;
+      }
+
+      const maxWT = Math.max(0.01, ...cmpResults.map((r) => r.summary.avgWT));
+      const bestWT = Math.min(...cmpResults.map((r) => r.summary.avgWT));
+
+      tbody.innerHTML = cmpResults.map((r) => {
+        const s = r.summary;
+        const isBest = Math.abs(s.avgWT - bestWT) < 0.001;
+        const isCurrent = r.key === appState.algo;
+        const barPct = Math.max(6, Math.round((s.avgWT / maxWT) * 100));
+
+        const rowClasses = [
+          isBest ? `cmp-row-best` : ``,
+          isCurrent ? `cmp-row-current` : ``
+        ].filter(Boolean).join(` `);
+
+        const badgeHtml = isBest
+          ? `<span class="status-chip">最低等待時間</span>`
+          : isCurrent
+            ? `<span class="status-chip status-chip--cyan">目前檢視中</span>`
+            : `<span class="status-chip status-chip--neutral">對照組</span>`;
+
+        return `
+          <tr class="${rowClasses}">
+            <td><strong>${r.label}</strong></td>
+            <td>
+              <div class="cmp-cell">
+                <span>${s.avgWT.toFixed(2)}</span>
+                <div class="cmp-bar-bg" aria-hidden="true">
+                  <div class="cmp-bar-fill" style="width: ${barPct}%;"></div>
+                </div>
+              </div>
+            </td>
+            <td>${s.avgTAT.toFixed(2)}</td>
+            <td>${s.avgRT.toFixed(2)}</td>
+            <td>${s.contextSwitches}</td>
+            <td>${badgeHtml}</td>
+          </tr>
+        `;
+      }).join(``);
+    }
+
+    function recomputeAndRender(resetTick) {
+      const cleanProcs = cloneProcs(appState.processes);
+      currentResult = simulateScheduling(cleanProcs, appState.algo, appState.quantum);
+
+      const cmpResults = [
+        { key: `FCFS`, label: `FCFS (先來先服務)`, ...simulateScheduling(cleanProcs, `FCFS`, appState.quantum) },
+        { key: `SJF`, label: `SJF (非搶先最短優先)`, ...simulateScheduling(cleanProcs, `SJF`, appState.quantum) },
+        { key: `RR`, label: `RR (q = ${appState.quantum})`, ...simulateScheduling(cleanProcs, `RR`, appState.quantum) }
+      ];
+
+      if (resetTick) {
+        stopPlay();
+        currentTick = 0;
+      } else {
+        currentTick = Math.min(currentTick, currentResult.summary.totalTime);
+      }
+
+      renderAlgoControls();
+      renderKPIs(currentResult, cmpResults);
+      renderGanttChart(currentResult);
+      renderStepperState(currentResult);
+      renderMetricsTable(currentResult);
+      renderComparisonTable(cmpResults);
+      persistState();
+    }
+
+    /* Interactive Event Handlers (Hoisted function declarations) */
+    function selectAlgorithm(algo) {
+      appState.algo = algo;
+      showInputMessage(``, ``);
+      recomputeAndRender(true);
+    }
+
+    function onQuantumSlider(val) {
+      const q = Math.max(1, Math.min(50, Math.floor(Number(val) || 1)));
+      appState.quantum = q;
+      const numEl = document.getElementById(`quantum-number`);
+      if (numEl) numEl.value = q;
+      if (appState.algo !== `RR`) {
+        appState.algo = `RR`;
+      }
+      recomputeAndRender(true);
+    }
+
+    function onQuantumNumber(val) {
+      const parsed = Math.floor(Number(val));
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        showInputMessage(`Time Quantum 必須為大於或等於 1 的整數。`, `error`);
+        return;
+      }
+      showInputMessage(``, ``);
+      const q = Math.min(50, parsed);
+      appState.quantum = q;
+      const sliderEl = document.getElementById(`quantum-slider`);
+      if (sliderEl) sliderEl.value = Math.min(12, q);
+      if (appState.algo !== `RR`) {
+        appState.algo = `RR`;
+      }
+      recomputeAndRender(true);
+    }
+
+    function updateProcessField(idx, field, inputEl) {
+      if (!appState.processes[idx]) return;
+      const raw = inputEl.value.trim();
+      const num = Number(raw);
+
+      if (raw === `` || !Number.isInteger(num)) {
+        inputEl.classList.add(`is-invalid`);
+        showInputMessage(`請輸入整數值（Arrival Time ≥ 0，Burst Time ≥ 1）。`, `error`);
+        return;
+      }
+
+      if (field === `at` && (num < 0 || num > 50)) {
+        inputEl.classList.add(`is-invalid`);
+        showInputMessage(`到達時間 (AT) 需介於 0 到 50 之間。`, `error`);
+        return;
+      }
+
+      if (field === `bt` && (num < 1 || num > 50)) {
+        inputEl.classList.add(`is-invalid`);
+        showInputMessage(`執行時間 (BT) 需介於 1 到 50 之間。`, `error`);
+        return;
+      }
+
+      inputEl.classList.remove(`is-invalid`);
+      showInputMessage(``, ``);
+      appState.processes[idx][field] = num;
+      appState.activePreset = `CUSTOM`;
+      recomputeAndRender(true);
+    }
+
+    function addProcess() {
+      if (appState.processes.length >= MAX_PROCESSES) {
+        showInputMessage(`最多支援 ${MAX_PROCESSES} 個程序同時排程模擬。`, `error`);
+        return;
+      }
+      const nextNum = appState.processes.length + 1;
+      const usedIds = new Set(appState.processes.map((p) => p.id));
+      let candidateNum = nextNum;
+      while (usedIds.has(`P${candidateNum}`)) candidateNum++;
+
+      const maxAt = appState.processes.reduce((m, p) => Math.max(m, p.at), 0);
+      appState.processes.push({
+        id: `P${candidateNum}`,
+        at: Math.min(50, maxAt + 1),
+        bt: 3,
+        colorIdx: (candidateNum - 1) % PROC_COLORS.length
+      });
+      appState.activePreset = `CUSTOM`;
+      showInputMessage(``, ``);
+      renderProcessInputs();
+      recomputeAndRender(true);
+    }
+
+    function removeProcess(idx) {
+      if (appState.processes.length <= 1) {
+        showInputMessage(`至少須保留 1 個程序才能進行排程計算。`, `error`);
+        return;
+      }
+      appState.processes.splice(idx, 1);
+      appState.activePreset = `CUSTOM`;
+      showInputMessage(``, ``);
+      renderProcessInputs();
+      recomputeAndRender(true);
+    }
+
+    function loadPreset(key) {
+      const preset = PRESETS[key];
+      if (!preset) return;
+      appState.algo = preset.algo;
+      appState.quantum = preset.quantum;
+      appState.activePreset = key;
+      appState.processes = preset.processes.map((p, idx) => ({ ...p, colorIdx: idx }));
+      showInputMessage(`已載入「${preset.label}」測試資料。`, `info`);
+      renderProcessInputs();
+      recomputeAndRender(true);
+    }
+
+    function resetToDefault(btn) {
+      if (btn && btn.dataset.armed !== `true`) {
+        btn.dataset.armed = `true`;
+        const span = btn.querySelector(`span`);
+        if (span) span.textContent = `再按一次確認重設`;
+        setTimeout(() => {
+          if (btn.dataset.armed === `true`) {
+            btn.dataset.armed = `false`;
+            if (span) span.textContent = `重設預設`;
+          }
+        }, 3000);
+        return;
+      }
+      if (btn) {
+        btn.dataset.armed = `false`;
+        const span = btn.querySelector(`span`);
+        if (span) span.textContent = `重設預設`;
+      }
+      loadPreset(`A`);
+    }
+
+    function inspectSegment(segIdx) {
+      if (!currentResult || !currentResult.segments[segIdx]) return;
+      stopPlay();
+      const seg = currentResult.segments[segIdx];
+      currentTick = seg.start;
+      highlightedPid = seg.isIdle ? null : seg.pid;
+      renderGanttChart(currentResult);
+      renderStepperState(currentResult);
+      renderMetricsTable(currentResult);
+      previewSegment(segIdx);
+    }
+
+    function previewSegment(segIdx) {
+      const info = document.getElementById(`gantt-hover-info`);
+      if (!info || !currentResult || !currentResult.segments[segIdx]) return;
+      const seg = currentResult.segments[segIdx];
+      const dur = seg.end - seg.start;
+      info.textContent = seg.isIdle
+        ? `選取區段：CPU IDLE（時間 ${seg.start} → ${seg.end}，閒置 ${dur} 單位）`
+        : `選取區段：${seg.pid}（時間 ${seg.start} → ${seg.end}，執行 ${dur} 單位）`;
+    }
+
+    function resetHoverInfo() {
+      const info = document.getElementById(`gantt-hover-info`);
+      if (info) info.textContent = `點擊或懸停甘特圖區段，即可跳轉時間軸並檢視執行細節。`;
+    }
+
+    function highlightPid(pid) {
+      highlightedPid = pid;
+      if (!currentResult) return;
+      renderGanttChart(currentResult);
+    }
+
+    function toggleHighlightPid(pid) {
+      highlightedPid = highlightedPid === pid ? null : pid;
+      if (!currentResult) return;
+      renderGanttChart(currentResult);
+      renderMetricsTable(currentResult);
+    }
+
+    function stepTo(tick) {
+      if (!currentResult) return;
+      stopPlay();
+      currentTick = Math.max(0, Math.min(currentResult.summary.totalTime, tick));
+      renderGanttChart(currentResult);
+      renderStepperState(currentResult);
+      renderMetricsTable(currentResult);
+    }
+
+    function stepToEnd() {
+      if (!currentResult) return;
+      stepTo(currentResult.summary.totalTime);
+    }
+
+    function stepDelta(delta) {
+      if (!currentResult) return;
+      stopPlay();
+      currentTick = Math.max(0, Math.min(currentResult.summary.totalTime, currentTick + delta));
+      renderGanttChart(currentResult);
+      renderStepperState(currentResult);
+      renderMetricsTable(currentResult);
+    }
+
+    function stopPlay() {
+      if (playTimer !== null) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      const btnText = document.getElementById(`play-btn-text`);
+      if (btnText) btnText.textContent = `自動播放`;
+    }
+
+    function togglePlay() {
+      if (!currentResult) return;
+      if (playTimer !== null) {
+        stopPlay();
+        return;
+      }
+      if (currentTick >= currentResult.summary.totalTime) {
+        currentTick = 0;
+      }
+      const btnText = document.getElementById(`play-btn-text`);
+      if (btnText) btnText.textContent = `暫停播放`;
+
+      playTimer = setInterval(() => {
+        if (!currentResult || currentTick >= currentResult.summary.totalTime) {
+          stopPlay();
+          return;
+        }
+        currentTick++;
+        renderGanttChart(currentResult);
+        renderStepperState(currentResult);
+        renderMetricsTable(currentResult);
+      }, playSpeedMs);
+    }
+
+    function onSpeedChange(msVal) {
+      playSpeedMs = Math.max(150, Number(msVal) || 520);
+      if (playTimer !== null) {
+        stopPlay();
+        togglePlay();
+      }
+    }
+
+    function exportSimulationCSV() {
+      if (!currentResult) return;
+      const algoStr = appState.algo === `RR` ? `RR_q${appState.quantum}` : appState.algo;
+      const header = `Algorithm,PID,ArrivalTime,BurstTime,FirstStart,CompletionTime,TurnaroundTime,WaitingTime,ResponseTime`;
+      const rows = currentResult.perProcess.map((p) =>
+        `${algoStr},${p.id},${p.at},${p.bt},${p.firstStart},${p.ct},${p.tat},${p.wt},${p.rt}`
+      );
+      const summaryRow = `Summary,${algoStr},AvgWT=${currentResult.summary.avgWT.toFixed(2)},AvgTAT=${currentResult.summary.avgTAT.toFixed(2)},AvgRT=${currentResult.summary.avgRT.toFixed(2)},CPU_Util=${currentResult.summary.cpuUtil.toFixed(1)}%,,,`;
+      const csv = [header, ...rows, summaryRow].join(`\n`);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csv,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: `cpu_scheduling_${algoStr}.csv`
+        });
+      } else {
+        const blob = new Blob([`\uFEFF` + csv], { type: `text/csv;charset=utf-8;` });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement(`a`);
+        link.href = url;
+        link.download = `cpu_scheduling_${algoStr}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    /* State Persistence via Gemini Notebook Shim API */
+    async function persistState() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.setAppState === `function`) {
+          await window.notebookAppApi.setAppState({
+            algo: appState.algo,
+            quantum: appState.quantum,
+            activePreset: appState.activePreset,
+            processes: appState.processes
+          });
+        }
+      } catch (err) {
+        /* Ignore storage error when running standalone outside iframe */
+      }
+    }
+
+    async function initApp() {
+      try {
+        if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && Array.isArray(saved.processes) && saved.processes.length > 0) {
+            appState.algo = [`FCFS`, `SJF`, `RR`].includes(saved.algo) ? saved.algo : `FCFS`;
+            appState.quantum = Math.max(1, Math.min(50, Math.floor(Number(saved.quantum) || 2)));
+            appState.activePreset = saved.activePreset || `CUSTOM`;
+            appState.processes = cloneProcs(saved.processes.slice(0, MAX_PROCESSES));
+          }
+        }
+      } catch (err) {
+        /* Fallback to Preset A defaults */
+      }
+
+      renderProcessInputs();
+      recomputeAndRender(true);
+      if (window.lucide) window.lucide.createIcons();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>

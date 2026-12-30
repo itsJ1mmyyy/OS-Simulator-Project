@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="dashboard">
+  <meta name="design-style" content="aurora">
+  <title>Operating System Lab｜作業系統互動模擬器</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic slate steps */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', 'Noto Sans TC', sans-serif;
+      --font-body: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans TC', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --panel-gradient-hover: linear-gradient(180deg, #1a292e 0%, #131e22 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --amber-tint: color-mix(in srgb, var(--data-3) 13%, transparent);
+      --grid-line: color-mix(in srgb, var(--outline-variant) 42%, transparent);
+
+      /* Shared tokens */
+      --positive: var(--tertiary);
+      --warning: var(--data-3);
+      --focus: var(--primary);
+
+      /* Type scale */
+      --display-size: clamp(2rem, 1.5rem + 2vw, 2.85rem);
+      --headline-size: clamp(1.25rem, 1.1rem + 0.5vw, 1.5rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+    }
+
+    header {
+      position: static !important;
+    }
+
+    body {
+      background-color: var(--background);
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: var(--space-2xl) var(--space-2xl);
+      background-position: top center;
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-xl);
+      padding: var(--space-2xl) var(--space-lg);
+      max-width: 1120px;
+      width: 100%;
+      margin: auto;
+      overflow: visible;
+    }
+
+    .page-grid * {
+      min-width: 0;
+    }
+
+    /* Header */
+    .lab-header {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--hairline);
+    }
+
+    .lab-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+
+    .lab-subtitle {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: var(--subhead-size);
+      font-weight: 400;
+      color: var(--on-surface-variant);
+      max-width: 65ch;
+      letter-spacing: 0;
+    }
+
+    /* Task Cards Grid */
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+      gap: var(--space-lg);
+    }
+
+    .task-card {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: var(--space-lg);
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+      text-decoration: none;
+      color: inherit;
+      cursor: pointer;
+      min-height: 240px;
+      transition:
+        transform var(--dur-short) var(--ease-out),
+        border-color var(--dur-short) var(--ease-out),
+        background var(--dur-short) var(--ease-out),
+        box-shadow var(--dur-short) var(--ease-out);
+      animation: card-enter var(--dur-long) var(--ease-out) both;
+    }
+
+    .task-card:nth-child(1) { animation-delay: 40ms; }
+    .task-card:nth-child(2) { animation-delay: 110ms; }
+    .task-card:nth-child(3) { animation-delay: 180ms; }
+
+    .task-card:hover {
+      transform: translateY(-2px);
+      background: var(--panel-gradient-hover);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 25%, transparent);
+    }
+
+    .task-card:active {
+      transform: translateY(0);
+    }
+
+    .task-card:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+      border-color: var(--focus);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+    }
+
+    .task-index {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--primary);
+      background: var(--cyan-tint);
+      border: 1px solid color-mix(in srgb, var(--primary) 30%, transparent);
+      border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-sm);
+    }
+
+    .task-card--sync .task-index {
+      color: var(--tertiary);
+      background: var(--sage-tint);
+      border-color: color-mix(in srgb, var(--tertiary) 30%, transparent);
+    }
+
+    .task-card--page .task-index {
+      color: var(--data-3);
+      background: var(--amber-tint);
+      border-color: color-mix(in srgb, var(--data-3) 30%, transparent);
+    }
+
+    .icon-well {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 40px;
+      height: 40px;
+      border-radius: var(--rounded);
+      background: var(--background);
+      border: var(--hairline);
+      color: var(--on-surface-variant);
+      transition: color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out);
+    }
+
+    .task-card:hover .icon-well,
+    .task-card:focus-visible .icon-well {
+      color: var(--primary);
+      border-color: var(--outline);
+    }
+
+    .icon-well svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .card-heading {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .task-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.18;
+      color: var(--on-surface);
+    }
+
+    .task-zh {
+      margin: 0;
+      font-family: var(--font-body);
+      font-size: var(--subhead-size);
+      font-weight: 500;
+      color: var(--on-surface-variant);
+      letter-spacing: 0;
+    }
+
+    .spec-well {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+      min-height: 44px;
+    }
+
+    .route-path {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      letter-spacing: 0.02em;
+    }
+
+    .enter-action {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      font-weight: 600;
+      color: var(--primary);
+      letter-spacing: 0;
+      transition: transform var(--dur-short) var(--ease-out);
+    }
+
+    .enter-action svg {
+      width: 16px;
+      height: 16px;
+      transition: transform var(--dur-short) var(--ease-out);
+    }
+
+    .task-card:hover .enter-action svg,
+    .task-card:focus-visible .enter-action svg {
+      transform: translate(2px, -2px);
+    }
+
+    /* Footer */
+    .lab-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .kbd-hint {
+      letter-spacing: 0;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 0 var(--space-xs);
+      margin: 0 2px;
+      background: var(--surface-container);
+      border: var(--hairline-strong);
+      border-radius: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface);
+    }
+
+    @keyframes card-enter {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-lg) var(--space-md);
+        gap: var(--space-lg);
+      }
+      .task-card {
+        min-height: 200px;
+      }
+      .kbd-hint {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-grid">
+    <header class="lab-header">
+      <h1 class="lab-title">Operating System Lab</h1>
+      <p class="lab-subtitle">作業系統互動模擬器實驗室</p>
+    </header>
+
+    <main aria-label="模擬器任務入口">
+      <div class="card-grid">
+        <a id="card-task1" class="task-card task-card--cpu" href="task1/cpu-scheduling.html" aria-label="Task 1 CPU Scheduling CPU 排程 進入模擬器">
+          <div class="card-top">
+            <span class="task-index">Task 01</span>
+            <span class="icon-well" aria-hidden="true">
+              <i data-lucide="cpu"></i>
+            </span>
+          </div>
+
+          <div class="card-heading">
+            <h2 class="task-title">CPU Scheduling</h2>
+            <p class="task-zh">CPU 排程</p>
+          </div>
+
+          <div class="spec-well">FCFS · SJF · RR · Gantt Chart</div>
+
+          <div class="card-footer">
+            <span class="route-path">task1/cpu-scheduling.html</span>
+            <span class="enter-action">
+              進入模擬器
+              <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+            </span>
+          </div>
+        </a>
+
+        <a id="card-task2" class="task-card task-card--sync" href="task2/process-synchronization.html" aria-label="Task 2 Process Synchronization 程序同步 進入模擬器">
+          <div class="card-top">
+            <span class="task-index">Task 02</span>
+            <span class="icon-well" aria-hidden="true">
+              <i data-lucide="lock"></i>
+            </span>
+          </div>
+
+          <div class="card-heading">
+            <h2 class="task-title">Process Synchronization</h2>
+            <p class="task-zh">程序同步</p>
+          </div>
+
+          <div class="spec-well">LOAD / ADD / STORE · Mutex · Race</div>
+
+          <div class="card-footer">
+            <span class="route-path">task2/process-synchronization.html</span>
+            <span class="enter-action">
+              進入模擬器
+              <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+            </span>
+          </div>
+        </a>
+
+        <a id="card-task3" class="task-card task-card--page" href="task3/page-replacement.html" aria-label="Task 3 Page Replacement 頁面置換 進入模擬器">
+          <div class="card-top">
+            <span class="task-index">Task 03</span>
+            <span class="icon-well" aria-hidden="true">
+              <i data-lucide="layers"></i>
+            </span>
+          </div>
+
+          <div class="card-heading">
+            <h2 class="task-title">Page Replacement</h2>
+            <p class="task-zh">頁面置換</p>
+          </div>
+
+          <div class="spec-well">FIFO · LRU · Frame · Page Fault</div>
+
+          <div class="card-footer">
+            <span class="route-path">task3/page-replacement.html</span>
+            <span class="enter-action">
+              進入模擬器
+              <i data-lucide="arrow-up-right" aria-hidden="true"></i>
+            </span>
+          </div>
+        </a>
+      </div>
+    </main>
+
+    <footer class="lab-footer">
+      <span>OS Interactive Simulators · 3 Modules</span>
+      <span class="kbd-hint">按鍵 <kbd class="kbd">1</kbd><kbd class="kbd">2</kbd><kbd class="kbd">3</kbd> 快速聚焦任務卡片</span>
+    </footer>
+  </div>
+
+  <script>
+    (function initLabIndex() {
+      if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
+        lucide.createIcons();
+      }
+
+      const taskMap = {
+        '1': 'card-task1',
+        '2': 'card-task2',
+        '3': 'card-task3'
+      };
+
+      document.addEventListener('keydown', function onKeyDown(event) {
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        const targetId = taskMap[event.key];
+        if (!targetId) return;
+        const card = document.getElementById(targetId);
+        if (card) card.focus();
+      });
+    })();
+  </script>
+</body>
+</html>
