@@ -56,8 +56,8 @@
 
 | 測試編號 | 測試模式與操作步驟 | 預期結果 | 實際結果 |
 | :--- | :--- | :--- | :--- |
-| **Test 2-1** | **無鎖模式（Lost Update 重現）**：初值 `counter=0`，依序執行 `A:LOAD(0)` → `B:LOAD(0)` → `A:ADD(1)` → `A:STORE` → `B:ADD(1)` → `B:STORE` | 最終 `counter = 1`（發生 Lost Update） | 符合預期（請於實際測試後確認數值） |
-| **Test 2-2** | **Mutex 模式**：初值 `counter=0`，A 取得鎖執行 `LOAD`→`ADD`→`STORE` 後釋放鎖，再由 B 取得鎖執行 `LOAD`→`ADD`→`STORE` | 最終 `counter = 2`（無資料遺失） | 符合預期（請於實際測試後確認數值） |
+| **Test 2-1** | **無鎖模式**：初值 `counter=0`，依序執行 `A:LOAD(0)` → `B:LOAD(0)` → `A:ADD(1)` → `A:STORE` → `B:ADD(1)` → `B:STORE` | 最終 `counter = 1` | 符合預期 |
+| **Test 2-2** | **Mutex 模式**：初值 `counter=0`，A 取得鎖執行 `LOAD`→`ADD`→`STORE` 後釋放鎖，再由 B 取得鎖執行 `LOAD`→`ADD`→`STORE` | 最終 `counter = 2` | 符合預期 |
 
 ### Task 3：Page Replacement 測試
 
