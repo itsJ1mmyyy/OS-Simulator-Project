@@ -1,0 +1,2683 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="aurora">
+  <title>Task 3｜Page Replacement 頁面置換模擬器</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic mineral-slate */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Semantic */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+
+      /* Fonts */
+      --font-headline: 'Noto Sans TC', 'Instrument Sans', sans-serif;
+      --font-body: 'Noto Sans TC', 'Plus Jakarta Sans', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans TC', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.02em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 38%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 42%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 42%, transparent);
+      --warning-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+      --warning-border: color-mix(in srgb, var(--warning) 42%, transparent);
+      --primary-hover: color-mix(in srgb, var(--primary) 84%, var(--on-surface));
+      --surface-hover: color-mix(in srgb, var(--surface-container-high) 85%, var(--primary) 15%);
+      --chart-area-fill: color-mix(in srgb, var(--primary) 12%, transparent);
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.625rem, 1.35rem + 1vw, 2.125rem);
+      --headline-size: clamp(1.1875rem, 1.05rem + 0.45vw, 1.375rem);
+      --subhead-size: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1240px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Top Console Header */
+    .console-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-bottom: var(--space-lg);
+      border-bottom: var(--hairline);
+    }
+
+    .header-main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .header-kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .console-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+
+    .console-subtitle {
+      margin: 0;
+      max-width: 65ch;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      text-decoration: none;
+      font-weight: 500;
+      font-size: var(--body-size);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .back-link:hover {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Core Aurora Panel */
+    .panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-md);
+    }
+
+    .panel-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+    }
+
+    .cjk-label {
+      font-family: var(--font-body);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--on-surface-variant);
+    }
+
+    .section-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.2;
+      color: var(--on-surface);
+    }
+
+    /* Controls Grid */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
+      gap: var(--space-lg);
+      align-items: end;
+    }
+
+    .control-block {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .field-label {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+    }
+
+    /* Segmented Algorithm Selector */
+    .algo-group {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-sm);
+    }
+
+    .algo-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      min-height: 52px;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .algo-btn:hover {
+      background: var(--surface-container-high);
+      border-color: var(--outline);
+    }
+    .algo-btn[aria-pressed="true"] {
+      background: var(--primary-container);
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 1px var(--primary);
+    }
+    .algo-code {
+      font-family: var(--font-label);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      color: var(--on-surface);
+      letter-spacing: var(--label-tracking);
+    }
+    .algo-btn[aria-pressed="true"] .algo-code {
+      color: var(--on-primary-container);
+    }
+    .algo-sub {
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    /* Frame Slider + Number Pair */
+    .frame-control-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-xs) var(--space-md);
+      min-height: 52px;
+    }
+
+    .range-slider {
+      flex: 1 1 auto;
+      accent-color: var(--primary);
+      height: 6px;
+      cursor: pointer;
+      min-width: 80px;
+    }
+
+    .number-input {
+      width: 72px;
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--surface-container);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-weight: 600;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Sequence Input Row */
+    .sequence-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: var(--space-sm);
+      align-items: end;
+      margin-top: var(--space-md);
+    }
+
+    .text-input {
+      width: 100%;
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      background: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      color: var(--on-surface);
+      transition: border-color var(--dur-micro) var(--ease-out), box-shadow var(--dur-micro) var(--ease-out);
+    }
+    .text-input:hover {
+      border-color: var(--primary);
+    }
+    .text-input.is-invalid {
+      border-color: var(--error);
+      box-shadow: 0 0 0 1px var(--error);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: 0 var(--space-lg);
+      background: var(--primary);
+      color: var(--on-primary);
+      border: 1px solid var(--primary);
+      border-radius: var(--rounded);
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: 0 var(--space-md);
+      background: var(--background);
+      color: var(--on-surface);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .btn-secondary:hover {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+    .btn-secondary:disabled,
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Presets Strip */
+    .presets-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+    }
+
+    .preset-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      min-height: 36px;
+      padding: var(--space-xs) var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-radius: var(--rounded-full);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .preset-chip:hover {
+      background: var(--surface-container-high);
+      border-color: var(--outline);
+      color: var(--on-surface);
+    }
+    .preset-chip.is-active {
+      background: var(--cyan-tint);
+      border-color: var(--cyan-border);
+      color: var(--primary);
+    }
+
+    .validation-msg {
+      min-height: 1.25rem;
+      font-size: var(--label-size);
+      margin-top: var(--space-xs);
+      color: var(--on-surface-variant);
+    }
+    .validation-msg.is-error {
+      color: var(--error);
+    }
+    .validation-msg.is-success {
+      color: var(--tertiary);
+    }
+
+    /* KPI Metrics Row */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-lg);
+    }
+
+    .metric-tile {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .metric-tile.is-fault {
+      border-color: var(--error-border);
+    }
+    .metric-tile.is-hit {
+      border-color: var(--sage-border);
+    }
+
+    .metric-value {
+      font-family: var(--font-headline);
+      font-size: clamp(1.5rem, 1.25rem + 0.8vw, 2rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.1;
+      color: var(--on-surface);
+    }
+    .metric-tile.is-fault .metric-value { color: var(--error); }
+    .metric-tile.is-hit .metric-value { color: var(--tertiary); }
+
+    .metric-delta {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+    .metric-tile.is-hit .metric-delta { color: var(--tertiary); }
+    .metric-tile.is-fault .metric-delta { color: var(--error); }
+
+    /* Playback & Trace Bar */
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      margin-bottom: var(--space-md);
+    }
+
+    .playback-controls {
+      display: flex;
+      align-items: center;
+      gap: var(--space-xs);
+      flex-wrap: wrap;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0 var(--space-sm);
+      background: var(--surface-container);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      color: var(--on-surface);
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .icon-btn:hover:not(:disabled) {
+      background: var(--surface-container-high);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .icon-btn.is-playing {
+      background: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .icon-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .step-counter {
+      font-family: var(--font-label);
+      font-size: var(--body-size);
+      font-variant-numeric: tabular-nums;
+      padding: 0 var(--space-sm);
+      color: var(--on-surface);
+    }
+
+    .speed-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .speed-select {
+      min-height: 38px;
+      padding: var(--space-xs) var(--space-lg) var(--space-xs) var(--space-sm);
+      background: var(--surface-container);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      cursor: pointer;
+    }
+
+    /* Kernel Trace Inspector Box */
+    .trace-box {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background: var(--surface-container-low);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      border-radius: var(--rounded);
+      margin-bottom: var(--space-lg);
+    }
+    .trace-box.is-hit-step {
+      border-left-color: var(--tertiary);
+    }
+    .trace-box.is-fault-step {
+      border-left-color: var(--error);
+    }
+
+    .trace-reason-col {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .trace-badge-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+    }
+    .status-chip.hit {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid var(--sage-border);
+    }
+    .status-chip.fault {
+      background: var(--error-tint);
+      color: var(--error);
+      border: 1px solid var(--error-border);
+    }
+    .status-chip.info {
+      background: var(--cyan-tint);
+      color: var(--primary);
+      border: 1px solid var(--cyan-border);
+    }
+    .status-chip.warn {
+      background: var(--warning-tint);
+      color: var(--warning);
+      border: 1px solid var(--warning-border);
+    }
+
+    .trace-text {
+      margin: 0;
+      color: var(--on-surface);
+      font-size: var(--body-size);
+    }
+
+    .trace-state-col {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+      border-left: var(--hairline);
+      padding-left: var(--space-md);
+    }
+
+    .state-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-xs);
+      align-items: center;
+    }
+
+    .state-node {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-sm);
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-variant-numeric: tabular-nums;
+      color: var(--on-surface);
+    }
+    .state-node.is-pointer {
+      border-color: var(--primary);
+      background: var(--cyan-tint);
+      color: var(--on-primary-container);
+    }
+
+    /* Frame Allocation Matrix */
+    .matrix-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      margin-bottom: var(--space-sm);
+    }
+
+    .legend-items {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-md);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: var(--space-xs);
+      vertical-align: middle;
+    }
+    .legend-dot.hit { background: var(--tertiary); }
+    .legend-dot.fault { background: var(--error); }
+    .legend-dot.active { background: var(--primary); }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+    }
+
+    .matrix-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .matrix-table th,
+    .matrix-table td {
+      padding: var(--space-sm) var(--space-sm);
+      text-align: center;
+      border-bottom: var(--hairline);
+      border-right: var(--hairline);
+      min-width: 54px;
+      transition: opacity var(--dur-micro) var(--ease-out), background-color var(--dur-micro) var(--ease-out);
+    }
+
+    .matrix-table th:first-child,
+    .matrix-table td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 2;
+      background: var(--surface-container);
+      text-align: left;
+      padding-left: var(--space-md);
+      padding-right: var(--space-md);
+      min-width: 112px;
+      font-weight: 600;
+      color: var(--on-surface-variant);
+      border-right: var(--hairline-strong);
+    }
+
+    .matrix-table tr:last-child td,
+    .matrix-table tr:last-child th {
+      border-bottom: none;
+    }
+
+    .matrix-step-btn {
+      width: 100%;
+      min-height: 36px;
+      background: transparent;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      font-family: var(--font-label);
+      font-weight: 600;
+      font-size: var(--label-size);
+      border-radius: var(--rounded);
+      padding: var(--space-xs);
+    }
+    .matrix-step-btn:hover {
+      background: var(--surface-container-high);
+      color: var(--primary);
+    }
+
+    .col-future {
+      opacity: 0.32;
+    }
+    .col-active-head {
+      background: var(--primary-container);
+      color: var(--on-primary-container);
+    }
+    .col-active-cell {
+      background: var(--cyan-tint);
+      box-shadow: inset 2px 0 0 var(--primary), inset -2px 0 0 var(--primary);
+    }
+
+    .cell-ref-val {
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .cell-frame-val {
+      font-size: var(--body-size);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+    .cell-frame-empty {
+      color: var(--secondary);
+    }
+    .cell-frame-hit {
+      background: var(--sage-tint);
+      color: var(--tertiary);
+    }
+    .cell-frame-replaced {
+      background: var(--error-tint);
+      color: var(--error);
+    }
+    .cell-sub-meta {
+      display: block;
+      font-size: 0.65rem;
+      color: var(--on-surface-variant);
+      margin-top: 2px;
+    }
+
+    /* Accordion Sections (Collapsed by default) */
+    .accordion-stack {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-md);
+    }
+
+    .accordion-card {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      overflow: hidden;
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      min-height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg);
+      background: transparent;
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .accordion-trigger:hover {
+      background: var(--surface-container-high);
+    }
+
+    .accordion-trigger-left {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    .accordion-title-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      flex-wrap: wrap;
+    }
+
+    .accordion-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      color: var(--on-surface);
+    }
+
+    .accordion-trigger-right {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      flex-shrink: 0;
+    }
+
+    .accordion-preview {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .chevron-icon {
+      width: 20px;
+      height: 20px;
+      color: var(--primary);
+      transition: transform var(--dur-short) var(--ease-out);
+      flex-shrink: 0;
+    }
+    .accordion-trigger[aria-expanded="true"] .chevron-icon {
+      transform: rotate(180deg);
+    }
+
+    .accordion-body {
+      border-top: var(--hairline);
+      padding: var(--space-lg);
+    }
+    .accordion-body[hidden] {
+      display: none;
+    }
+
+    /* Benchmark Table & SVG Chart */
+    .bench-layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .data-table-wrap {
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background: var(--background);
+    }
+
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--body-size);
+    }
+
+    .data-table th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      text-transform: uppercase;
+      color: var(--on-surface-variant);
+      text-align: right;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline-strong);
+      background: var(--surface-container-low);
+    }
+    .data-table th:first-child,
+    .data-table td:first-child {
+      text-align: left;
+    }
+
+    .data-table td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+    .data-table tr:last-child td {
+      border-bottom: none;
+    }
+    .data-table tr.is-current-algo {
+      background: var(--cyan-tint);
+    }
+
+    .insight-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+      padding: var(--space-md);
+      background: var(--background);
+      border: var(--hairline);
+      border-left: 3px solid var(--tertiary);
+      border-radius: var(--rounded);
+    }
+    .insight-banner.is-warning {
+      border-left-color: var(--warning);
+    }
+
+    .chart-box {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-md);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      margin-right: var(--space-xs);
+      vertical-align: middle;
+    }
+    .swatch-c1 { background: var(--data-1); }
+    .swatch-c2 { background: var(--data-2); }
+    .swatch-c3 { background: var(--data-3); }
+    .swatch-c4 { background: var(--data-4); }
+
+    .svg-chart {
+      width: 100%;
+      height: auto;
+      display: block;
+      overflow: visible;
+    }
+
+    /* Reference Theory Grid */
+    .theory-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .theory-card {
+      background: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-sm);
+    }
+
+    .theory-card h4 {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      color: var(--on-surface);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .theory-card p {
+      margin: 0;
+      font-size: var(--body-size);
+      color: var(--on-surface-variant);
+    }
+
+    .theory-meta {
+      margin-top: auto;
+      padding-top: var(--space-sm);
+      border-top: var(--hairline);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+
+    /* Footer Source Note */
+    .console-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+    }
+
+    /* Responsive Breakpoints */
+    @media (max-width: 900px) {
+      .controls-grid,
+      .trace-box,
+      .bench-layout {
+        grid-template-columns: 1fr;
+      }
+      .trace-state-col {
+        border-left: none;
+        border-top: var(--hairline);
+        padding-left: 0;
+        padding-top: var(--space-md);
+      }
+      .metrics-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-md);
+      }
+      .panel {
+        padding: var(--space-md);
+      }
+      .algo-group {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .sequence-row {
+        grid-template-columns: 1fr;
+      }
+      .metrics-grid {
+        grid-template-columns: 1fr;
+      }
+      .accordion-preview {
+        display: none;
+      }
+      .accordion-trigger {
+        padding: var(--space-md);
+      }
+      .accordion-body {
+        padding: var(--space-md);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- Header -->
+    <header class="console-header">
+      <div class="header-main">
+        <span class="header-kicker">OS KERNEL LAB · TASK 03 · VIRTUAL MEMORY</span>
+        <h1 class="console-title">頁面置換模擬器（Page Replacement）</h1>
+        <p class="console-subtitle">在有限實體頁框（Page Frames）下模擬 FIFO、LRU、OPT 與 Clock 演算法的頁面配置與置換決策，即時追蹤每次存取的命中狀態、缺頁中斷次數與置換理由。</p>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-secondary" onclick="exportSimulationCsv()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          匯出模擬 CSV
+        </button>
+        <a href="../index.html" class="back-link">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
+          返回首頁
+        </a>
+      </div>
+    </header>
+
+    <!-- Core Panel 1: Memory & Sequence Controls (Always Expanded) -->
+    <section class="panel" aria-labelledby="controls-heading">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <span class="mono-label">MEMORY &amp; SEQUENCE PARAMETERS</span>
+          <h2 class="section-title" id="controls-heading">記憶體參數與參考序列設定</h2>
+        </div>
+        <span class="mono-label" id="sequence-length-badge">20 REFERENCES</span>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-block">
+          <div class="field-label">
+            <span>置換演算法（Replacement Policy）</span>
+            <span class="mono-label">SELECT ONE</span>
+          </div>
+          <div class="algo-group" role="group" aria-label="選擇頁面置換演算法">
+            <button type="button" class="algo-btn" id="algo-btn-FIFO" aria-pressed="true" onclick="selectAlgorithm('FIFO')">
+              <span class="algo-code">FIFO</span>
+              <span class="algo-sub">先進先出佇列</span>
+            </button>
+            <button type="button" class="algo-btn" id="algo-btn-LRU" aria-pressed="false" onclick="selectAlgorithm('LRU')">
+              <span class="algo-code">LRU</span>
+              <span class="algo-sub">最近最少使用</span>
+            </button>
+            <button type="button" class="algo-btn" id="algo-btn-OPT" aria-pressed="false" onclick="selectAlgorithm('OPT')">
+              <span class="algo-code">OPT</span>
+              <span class="algo-sub">最佳未來置換</span>
+            </button>
+            <button type="button" class="algo-btn" id="algo-btn-Clock" aria-pressed="false" onclick="selectAlgorithm('Clock')">
+              <span class="algo-code">CLOCK</span>
+              <span class="algo-sub">時鐘二次機會</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="control-block">
+          <label class="field-label" for="frame-number-input">
+            <span>實體頁框數量（Page Frames）</span>
+            <span class="mono-label">RANGE 1–8</span>
+          </label>
+          <div class="frame-control-row">
+            <input type="range" id="frame-slider-input" class="range-slider" min="1" max="8" step="1" value="3" aria-label="調整頁框數量滑桿" oninput="onFrameSliderInput(this.value)">
+            <input type="number" id="frame-number-input" class="number-input" min="1" max="8" step="1" value="3" oninput="onFrameNumberInput(this.value)">
+          </div>
+        </div>
+      </div>
+
+      <div class="sequence-row">
+        <div class="control-block">
+          <label class="field-label" for="ref-string-input">
+            <span>頁面存取參考序列（Reference String，以空白或逗號分隔）</span>
+            <span class="mono-label">MAX 40 STEPS</span>
+          </label>
+          <input type="text" id="ref-string-input" class="text-input" value="7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1" oninput="onRefStringInput(this.value)" onkeydown="onRefInputKeydown(event)">
+        </div>
+        <button type="button" class="btn-secondary" onclick="generateRandomSequence()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+          隨機產生序列
+        </button>
+        <button type="button" class="btn-primary" onclick="applyRefStringManual()">套用序列並模擬</button>
+      </div>
+      <div id="validation-feedback" class="validation-msg" role="status" aria-live="polite">已載入預設經典教材序列（20 步），支援即時修改或點選下方範例情境。</div>
+
+      <div class="presets-bar">
+        <span class="cjk-label">測試範例情境：</span>
+        <button type="button" class="preset-chip is-active" id="preset-btn-classic" onclick="loadPreset('classic')">經典教材 20 步（Frame=3）</button>
+        <button type="button" class="preset-chip" id="preset-btn-belady" onclick="loadPreset('belady')">FIFO vs LRU 差異＆Belady 異常（Frame=4）</button>
+        <button type="button" class="preset-chip" id="preset-btn-locality" onclick="loadPreset('locality')">工作集局部性（LRU 勝出）</button>
+        <button type="button" class="preset-chip" id="preset-btn-clock" onclick="loadPreset('clock')">Clock 二次機會保護熱頁</button>
+      </div>
+    </section>
+
+    <!-- Core Panel 2: Metrics Summary + Step Inspector + Frame Allocation Matrix (Always Expanded) -->
+    <section class="panel" aria-labelledby="matrix-heading">
+      <div class="panel-header">
+        <div class="panel-title-group">
+          <span class="mono-label" id="active-policy-label">ACTIVE POLICY · FIFO · 3 FRAMES</span>
+          <h2 class="section-title" id="matrix-heading">缺頁統計摘要與頁框配置矩陣</h2>
+        </div>
+        <span class="status-chip info" id="algo-diff-badge">FIFO / LRU 差異檢視中</span>
+      </div>
+
+      <!-- 4 KPI Tiles -->
+      <div class="metrics-grid">
+        <div class="metric-tile">
+          <span class="mono-label">TOTAL ACCESSES · 總存取</span>
+          <div class="metric-value" id="metric-total">20</div>
+          <span class="metric-delta" id="metric-frames-note">實體頁框數：3 Frames</span>
+        </div>
+        <div class="metric-tile is-fault">
+          <span class="mono-label">PAGE FAULTS · 缺頁次數</span>
+          <div class="metric-value" id="metric-faults">15</div>
+          <span class="metric-delta" id="metric-fault-rate">缺頁率：75.0%</span>
+        </div>
+        <div class="metric-tile is-hit">
+          <span class="mono-label">PAGE HITS · 命中次數</span>
+          <div class="metric-value" id="metric-hits">5</div>
+          <span class="metric-delta" id="metric-hit-rate">命中率：25.0%</span>
+        </div>
+        <div class="metric-tile">
+          <span class="mono-label">EVICTIONS · 置換換出</span>
+          <div class="metric-value" id="metric-evictions">12</div>
+          <span class="metric-delta" id="metric-opt-gap">與理論最佳 OPT 差距：+6 Faults</span>
+        </div>
+      </div>
+
+      <!-- Step-by-step Playback Controls -->
+      <div class="playback-bar">
+        <div class="playback-controls">
+          <button type="button" class="icon-btn" id="btn-step-first" title="跳至第 1 步" aria-label="跳至第 1 步" onclick="jumpToStep(0)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btn-step-prev" title="上一步" aria-label="上一步" onclick="stepPrev()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btn-play-toggle" title="播放 / 暫停逐步模擬" aria-label="播放或暫停逐步模擬" onclick="togglePlayback()">
+            <svg id="play-icon-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btn-step-next" title="下一步" aria-label="下一步" onclick="stepNext()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+          <button type="button" class="icon-btn" id="btn-step-last" title="顯示完整模擬最後一步" aria-label="跳至最後一步" onclick="jumpToLastStep()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+          <span class="step-counter" id="step-counter-label">STEP 20 / 20</span>
+        </div>
+
+        <div class="speed-group">
+          <label class="cjk-label" for="playback-speed-select">播放速度</label>
+          <select id="playback-speed-select" class="speed-select" onchange="setPlaybackSpeed(this.value)">
+            <option value="1100">0.5x 慢速觀察</option>
+            <option value="650" selected>1.0x 標準</option>
+            <option value="320">2.0x 快速</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Step Kernel Trace & Reason Prompt -->
+      <div class="trace-box" id="trace-box">
+        <div class="trace-reason-col">
+          <div class="trace-badge-row">
+            <span class="mono-label" id="trace-step-tag">KERNEL TRACE · STEP #20</span>
+            <span class="status-chip fault" id="trace-status-chip">PAGE FAULT</span>
+            <span class="mono-label" id="trace-victim-chip"></span>
+          </div>
+          <p class="trace-text" id="trace-reason-text"></p>
+        </div>
+        <div class="trace-state-col">
+          <span class="mono-label" id="trace-structure-label">INTERNAL QUEUE STATE</span>
+          <div class="state-pills" id="trace-state-pills"></div>
+        </div>
+      </div>
+
+      <!-- Interactive Page Allocation Matrix -->
+      <div class="matrix-legend">
+        <span class="cjk-label">頁框配置時間軸矩陣（點擊任意步驟欄位即可檢視該步狀態與置換理由）</span>
+        <div class="legend-items">
+          <span><span class="legend-dot hit"></span>Page Hit（命中）</span>
+          <span><span class="legend-dot fault"></span>Page Fault / 新載入或替換</span>
+          <span><span class="legend-dot active"></span>目前檢視步驟</span>
+        </div>
+      </div>
+
+      <div class="matrix-scroll" id="matrix-scroll-container">
+        <table class="matrix-table" aria-label="頁框配置矩陣">
+          <thead id="matrix-thead"></thead>
+          <tbody id="matrix-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Collapsible Accordion Panels (All Collapsed by Default) -->
+    <div class="accordion-stack">
+      <!-- Accordion 1: Algorithm Benchmark -->
+      <section class="accordion-card" aria-labelledby="acc-bench-title">
+        <button type="button" class="accordion-trigger" id="acc-trigger-bench" aria-expanded="false" aria-controls="acc-body-bench" onclick="toggleAccordion('bench')">
+          <div class="accordion-trigger-left">
+            <span class="mono-label">BENCHMARK · SAME SEQUENCE COMPARISON</span>
+            <div class="accordion-title-row">
+              <h3 class="accordion-title" id="acc-bench-title">演算法同序列比較（Benchmark）</h3>
+              <span class="status-chip info" id="acc-bench-badge">FIFO vs LRU</span>
+            </div>
+          </div>
+          <div class="accordion-trigger-right">
+            <span class="accordion-preview" id="acc-bench-preview">FIFO 15 · LRU 12 · OPT 9 · Clock 13</span>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="acc-body-bench" hidden>
+          <div class="bench-layout">
+            <div>
+              <div class="data-table-wrap">
+                <table class="data-table" aria-label="同序列四種演算法效能比較表">
+                  <thead>
+                    <tr>
+                      <th>演算法</th>
+                      <th>Page Fault</th>
+                      <th>Page Hit</th>
+                      <th>缺頁率</th>
+                      <th>換出次數</th>
+                      <th>與 OPT 差距</th>
+                    </tr>
+                  </thead>
+                  <tbody id="benchmark-tbody"></tbody>
+                </table>
+              </div>
+              <div class="insight-banner" id="benchmark-insight"></div>
+            </div>
+            <div class="chart-box">
+              <div class="panel-header" style="margin-bottom: 0;">
+                <span class="cjk-label">缺頁次數與命中次數視覺比較</span>
+                <div class="chart-legend">
+                  <span><span class="swatch swatch-c4"></span>Page Fault</span>
+                  <span><span class="swatch swatch-c2"></span>Page Hit</span>
+                </div>
+              </div>
+              <svg id="benchmark-svg" class="svg-chart" viewBox="0 0 440 220" role="img" aria-label="各演算法缺頁與命中次數長條圖"></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Accordion 2: Frame Sweep & Belady Trend Analysis -->
+      <section class="accordion-card" aria-labelledby="acc-belady-title">
+        <button type="button" class="accordion-trigger" id="acc-trigger-belady" aria-expanded="false" aria-controls="acc-body-belady" onclick="toggleAccordion('belady')">
+          <div class="accordion-trigger-left">
+            <span class="mono-label">FRAME SCALING · BELADY ANOMALY DETECTOR</span>
+            <div class="accordion-title-row">
+              <h3 class="accordion-title" id="acc-belady-title">頁框數量與缺頁率趨勢（Belady 趨勢分析）</h3>
+              <span class="status-chip info" id="acc-belady-badge">FRAME 1–8 掃描</span>
+            </div>
+          </div>
+          <div class="accordion-trigger-right">
+            <span class="accordion-preview" id="acc-belady-preview">無異常（單調遞減）</span>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="acc-body-belady" hidden>
+          <div class="chart-box">
+            <div class="panel-header" style="margin-bottom: 0;">
+              <span class="cjk-label">目前序列於 Frame = 1 至 8 之 Page Fault 變化曲線（虛線標示目前頁框數）</span>
+              <div class="chart-legend">
+                <span><span class="swatch swatch-c1"></span>FIFO</span>
+                <span><span class="swatch swatch-c2"></span>LRU</span>
+                <span><span class="swatch swatch-c3"></span>OPT</span>
+                <span><span class="swatch swatch-c4"></span>Clock</span>
+              </div>
+            </div>
+            <svg id="belady-svg" class="svg-chart" viewBox="0 0 760 250" role="img" aria-label="頁框數量與缺頁次數趨勢折線圖"></svg>
+          </div>
+
+          <div class="insight-banner" id="belady-diagnostic-banner"></div>
+
+          <div class="data-table-wrap" style="margin-top: var(--space-md);">
+            <table class="data-table" aria-label="不同頁框數之缺頁次數明細表">
+              <thead id="belady-thead"></thead>
+              <tbody id="belady-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Accordion 3: Algorithm Reference & Theory -->
+      <section class="accordion-card" aria-labelledby="acc-theory-title">
+        <button type="button" class="accordion-trigger" id="acc-trigger-theory" aria-expanded="false" aria-controls="acc-body-theory" onclick="toggleAccordion('theory')">
+          <div class="accordion-trigger-left">
+            <span class="mono-label">KERNEL REFERENCE · REPLACEMENT POLICIES</span>
+            <div class="accordion-title-row">
+              <h3 class="accordion-title" id="acc-theory-title">演算法核心原理與置換機制對照</h3>
+            </div>
+          </div>
+          <div class="accordion-trigger-right">
+            <span class="accordion-preview">FIFO · LRU · OPT · Clock 特性解析</span>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="acc-body-theory" hidden>
+          <div class="theory-grid">
+            <article class="theory-card">
+              <h4>FIFO 先進先出 <span class="status-chip warn">可能 Belady 異常</span></h4>
+              <p>維護一個載入順序佇列，每次發生 Page Fault 且頁框已滿時，直接淘汰最早進入記憶體的頁面，不考量該頁面近期是否仍被頻繁存取。</p>
+              <div class="theory-meta">
+                <span>資料結構：Circular Queue（佇列）</span>
+                <span>硬體需求：無需額外硬體計數器或位元</span>
+                <span>關鍵特性：實作最簡單，但可能出現增加 Frame 反使缺頁數上升的 Belady's Anomaly。</span>
+              </div>
+            </article>
+
+            <article class="theory-card">
+              <h4>LRU 最近最少使用 <span class="status-chip hit">Stack 演算法</span></h4>
+              <p>利用程式的時間局部性（Temporal Locality），淘汰距離上次被存取時間最久遠的頁面。因屬於 Stack Algorithm，保證增加頁框數不會導致缺頁上升。</p>
+              <div class="theory-meta">
+                <span>資料結構：Timestamp Counter 或 Doubly Linked Stack</span>
+                <span>硬體需求：每次記憶體存取需更新時間戳或堆疊</span>
+                <span>關鍵特性：效能接近 OPT，但精確硬體維護成本高，實務常以 Clock 近似。</span>
+              </div>
+            </article>
+
+            <article class="theory-card">
+              <h4>OPT 最佳置換（Belady's MIN） <span class="status-chip info">理論下界基準</span></h4>
+              <p>向未來看（Lookahead），淘汰在未來參考序列中最晚才會再次被存取、或再也不會出現的頁面。可達到所有演算法中最低的 Page Fault 次數。</p>
+              <div class="theory-meta">
+                <span>資料結構：Future Reference Lookahead</span>
+                <span>硬體需求：作業系統無法預知未來存取，無法實際部署</span>
+                <span>關鍵特性：作為評估 FIFO、LRU、Clock 效能優劣的理論最佳基準線。</span>
+              </div>
+            </article>
+
+            <article class="theory-card">
+              <h4>Clock 時鐘（二次機會） <span class="status-chip hit">實務核心近似</span></h4>
+              <p>將頁框排成環狀緩衝區並配置時鐘指標（Hand）與參考位元（R-bit）。當頁面被存取時設 R=1；需置換時指標順時針掃描，遇 R=1 則清為 0 給予二次機會，遇 R=0 則換出。</p>
+              <div class="theory-meta">
+                <span>資料結構：Circular Buffer + 1-bit Reference Bit</span>
+                <span>硬體需求：MMU 頁表僅需 1 個 Reference Bit</span>
+                <span>關鍵特性：以極低硬體開銷近似 LRU，為 Linux 等現代核心分頁回收基礎。</span>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <footer class="console-footer">
+      <span>OS 彈性學習專題 · Task 3 Page Replacement Simulator</span>
+      <span>參考設計原則：Operating Systems Concepts &amp; NITK OS Simulator 任務規格</span>
+    </footer>
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    const PRESETS = {
+      classic: {
+        label: `經典教材 20 步`,
+        frames: 3,
+        seq: `7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1`,
+        note: `經典作業系統教材序列：FIFO 產生 15 次缺頁，LRU 為 12 次，OPT 為 9 次。`
+      },
+      belady: {
+        label: `FIFO vs LRU 差異＆Belady 異常`,
+        frames: 4,
+        seq: `1 2 3 4 1 2 5 1 2 3 4 5`,
+        note: `知名 Belady 異常序列：FIFO 在 3 Frames 為 9 次缺頁，增至 4 Frames 反升為 10 次；LRU 則從 10 次降至 8 次。`
+      },
+      locality: {
+        label: `工作集局部性`,
+        frames: 3,
+        seq: `2 3 2 1 5 2 4 5 3 2 5 2 1 2 3 2`,
+        note: `模擬程式高度集中存取熱門頁面（Page 2、5），LRU 與 Clock 能有效保留熱頁並顯著優於 FIFO。`
+      },
+      clock: {
+        label: `Clock 二次機會`,
+        frames: 3,
+        seq: `0 4 1 4 2 4 3 4 2 4 0 4 1 4 2 4 3 4`,
+        note: `頁面 4 反覆被存取，在 Clock 演算法中 R-bit 持續被設為 1 而獲得二次機會免於換出。`
+      }
+    };
+
+    const ALGO_LIST = [`FIFO`, `LRU`, `OPT`, `Clock`];
+
+    const appState = {
+      algorithm: `FIFO`,
+      frameCount: 3,
+      refString: `7 0 1 2 0 3 0 4 2 3 0 3 2 1 2 0 1 7 0 1`,
+      tokens: [`7`, `0`, `1`, `2`, `0`, `3`, `0`, `4`, `2`, `3`, `0`, `3`, `2`, `1`, `2`, `0`, `1`, `7`, `0`, `1`],
+      activePreset: `classic`,
+      currentStep: 19,
+      isPlaying: false,
+      playbackSpeedMs: 650,
+      timerId: null,
+      openAccordions: {
+        bench: false,
+        belady: false,
+        theory: false
+      },
+      lastSim: null,
+      allBenchSims: {}
+    };
+
+    function parseReferenceString(raw) {
+      const cleaned = String(raw || ``).replace(/[,，;；]+/g, ` `).trim();
+      if (!cleaned) {
+        return { ok: false, error: `請輸入至少 1 個頁面編號（以空白或逗號分隔，例如：7 0 1 2 0 3）。`, tokens: [] };
+      }
+      const parts = cleaned.split(/\s+/).filter(Boolean);
+      if (parts.length > 40) {
+        return { ok: false, error: `參考序列最多支援 40 個步驟，目前輸入 ${parts.length} 個，請縮減長度以利矩陣閱讀。`, tokens: [] };
+      }
+      for (let i = 0; i < parts.length; i += 1) {
+        if (parts[i].length > 4) {
+          return { ok: false, error: `頁面代號「${parts[i]}」過長（上限 4 字元），請使用簡短數字或代號。`, tokens: [] };
+        }
+      }
+      return { ok: true, error: ``, tokens: parts };
+    }
+
+    function simulateAlgorithm(algo, tokens, frameCount) {
+      const frames = new Array(frameCount).fill(null);
+      const steps = [];
+      let faults = 0;
+      let hits = 0;
+      let evictions = 0;
+
+      // Algorithm-specific auxiliary state
+      const fifoQueue = [];
+      const lastUsed = new Array(frameCount).fill(-1);
+      const refBits = new Array(frameCount).fill(0);
+      let clockHand = 0;
+
+      for (let t = 0; t < tokens.length; t += 1) {
+        const page = tokens[t];
+        const hitIdx = frames.indexOf(page);
+        let isHit = false;
+        let targetIdx = -1;
+        let victimPage = null;
+        let reason = ``;
+        let structureLabel = ``;
+        let structureNodes = [];
+
+        if (hitIdx !== -1) {
+          isHit = true;
+          hits += 1;
+          targetIdx = hitIdx;
+
+          if (algo === `FIFO`) {
+            reason = `步驟 #${t + 1}：存取頁面 ${page}，已駐留於頁框 F${hitIdx}（Page Hit）。FIFO 不更動進入佇列順序。`;
+          } else if (algo === `LRU`) {
+            lastUsed[hitIdx] = t;
+            reason = `步驟 #${t + 1}：存取頁面 ${page}，命中頁框 F${hitIdx}（Page Hit）。將該頁最近使用時間更新為步驟 #${t + 1}。`;
+          } else if (algo === `OPT`) {
+            reason = `步驟 #${t + 1}：存取頁面 ${page}，命中頁框 F${hitIdx}（Page Hit），無需替換頁面。`;
+          } else if (algo === `Clock`) {
+            refBits[hitIdx] = 1;
+            reason = `步驟 #${t + 1}：存取頁面 ${page}，命中頁框 F${hitIdx}（Page Hit）。將參考位元設為 R=1（賦予二次機會），時鐘指標維持於 F${clockHand}。`;
+          }
+        } else {
+          faults += 1;
+          const emptyIdx = frames.indexOf(null);
+
+          if (emptyIdx !== -1) {
+            targetIdx = emptyIdx;
+            frames[emptyIdx] = page;
+            if (algo === `FIFO`) {
+              fifoQueue.push(emptyIdx);
+              reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。尚有空閒頁框，直接載入 F${emptyIdx} 並排入 FIFO 佇列尾端。`;
+            } else if (algo === `LRU`) {
+              lastUsed[emptyIdx] = t;
+              reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。尚有空閒頁框，直接載入 F${emptyIdx} 並記錄存取時間 #${t + 1}。`;
+            } else if (algo === `OPT`) {
+              reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。尚有空閒頁框，直接載入 F${emptyIdx}。`;
+            } else if (algo === `Clock`) {
+              refBits[emptyIdx] = 1;
+              clockHand = (emptyIdx + 1) % frameCount;
+              reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。尚有空閒頁框，載入 F${emptyIdx}（R=1），時鐘指標移至 F${clockHand}。`;
+            }
+          } else {
+            evictions += 1;
+            if (algo === `FIFO`) {
+              const victimIdx = fifoQueue.shift();
+              victimPage = frames[victimIdx];
+              frames[victimIdx] = page;
+              fifoQueue.push(victimIdx);
+              targetIdx = victimIdx;
+              reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。頁框已滿，依據 FIFO 淘汰最早載入的頁面 ${victimPage}（位於 F${victimIdx}），換入頁面 ${page}。`;
+            } else if (algo === `LRU`) {
+              let victimIdx = 0;
+              let minStep = lastUsed[0];
+              for (let i = 1; i < frameCount; i += 1) {
+                if (lastUsed[i] < minStep) {
+                  minStep = lastUsed[i];
+                  victimIdx = i;
+                }
+              }
+              victimPage = frames[victimIdx];
+              frames[victimIdx] = page;
+              lastUsed[victimIdx] = t;
+              targetIdx = victimIdx;
+              reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。頁框已滿，F${victimIdx} 中的頁面 ${victimPage} 最久未被存取（上次於步驟 #${minStep + 1}），故將其換出。`;
+            } else if (algo === `OPT`) {
+              let victimIdx = 0;
+              let farthestNext = -1;
+              for (let i = 0; i < frameCount; i += 1) {
+                const candidate = frames[i];
+                let nextPos = Infinity;
+                for (let k = t + 1; k < tokens.length; k += 1) {
+                  if (tokens[k] === candidate) {
+                    nextPos = k;
+                    break;
+                  }
+                }
+                if (nextPos > farthestNext) {
+                  farthestNext = nextPos;
+                  victimIdx = i;
+                }
+              }
+              victimPage = frames[victimIdx];
+              frames[victimIdx] = page;
+              targetIdx = victimIdx;
+              if (farthestNext === Infinity) {
+                reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。依據 OPT 未來預測，F${victimIdx} 的頁面 ${victimPage} 後續不再被存取，為最佳換出對象。`;
+              } else {
+                reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。依據 OPT 未來預測，F${victimIdx} 的頁面 ${victimPage} 距下次使用最遠（步驟 #${farthestNext + 1}），故將其換出。`;
+              }
+            } else if (algo === `Clock`) {
+              const clearedPages = [];
+              let guard = 0;
+              while (refBits[clockHand] === 1 && guard < frameCount * 2) {
+                clearedPages.push(`F${clockHand}:${frames[clockHand]}`);
+                refBits[clockHand] = 0;
+                clockHand = (clockHand + 1) % frameCount;
+                guard += 1;
+              }
+              const victimIdx = clockHand;
+              victimPage = frames[victimIdx];
+              frames[victimIdx] = page;
+              refBits[victimIdx] = 1;
+              clockHand = (clockHand + 1) % frameCount;
+              targetIdx = victimIdx;
+              if (clearedPages.length > 0) {
+                reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。指標清除 ${clearedPages.join(`、`) } 的 R=1（二次機會），於 F${victimIdx} 找到 R=0 的頁面 ${victimPage} 並換出，指標推進至 F${clockHand}。`;
+              } else {
+                reason = `步驟 #${t + 1}：存取頁面 ${page} 發生 Page Fault。時鐘指標直接指向 F${victimIdx}（頁面 ${victimPage}，R=0），將其換出並載入頁面 ${page}（R=1），指標推進至 F${clockHand}。`;
+              }
+            }
+          }
+        }
+
+        // Capture internal structure snapshot for UI inspector
+        if (algo === `FIFO`) {
+          structureLabel = `FIFO 載入順序佇列（最左將優先淘汰）`;
+          structureNodes = fifoQueue.map(function (fIdx, pos) {
+            return {
+              text: `F${fIdx}: ${frames[fIdx]}`,
+              highlight: pos === 0 && fifoQueue.length === frameCount
+            };
+          });
+        } else if (algo === `LRU`) {
+          structureLabel = `LRU 活躍度排序（最左為最久未使用）`;
+          const activeIndices = [];
+          for (let i = 0; i < frameCount; i += 1) {
+            if (frames[i] !== null) activeIndices.push(i);
+          }
+          activeIndices.sort(function (a, b) { return lastUsed[a] - lastUsed[b]; });
+          structureNodes = activeIndices.map(function (fIdx, pos) {
+            return {
+              text: `F${fIdx}: ${frames[fIdx]} (#${lastUsed[fIdx] + 1})`,
+              highlight: pos === 0 && activeIndices.length === frameCount
+            };
+          });
+        } else if (algo === `OPT`) {
+          structureLabel = `OPT 未來距離預測（下一步距離最遠優先淘汰）`;
+          for (let i = 0; i < frameCount; i += 1) {
+            if (frames[i] === null) continue;
+            let nextIdx = Infinity;
+            for (let k = t + 1; k < tokens.length; k += 1) {
+              if (tokens[k] === frames[i]) {
+                nextIdx = k;
+                break;
+              }
+            }
+            const distText = nextIdx === Infinity ? `不再出現` : `距 +${nextIdx - t} 步`;
+            structureNodes.push({
+              text: `F${i}: ${frames[i]} (${distText})`,
+              highlight: nextIdx === Infinity
+            });
+          }
+        } else if (algo === `Clock`) {
+          structureLabel = `Clock 環狀頁框與時鐘指標（* 為下次掃描起點）`;
+          for (let i = 0; i < frameCount; i += 1) {
+            const pVal = frames[i] === null ? `-` : frames[i];
+            const isPtr = i === clockHand;
+            structureNodes.push({
+              text: `${isPtr ? `* ` : ``}F${i}: ${pVal} [R=${refBits[i]}]`,
+              highlight: isPtr
+            });
+          }
+        }
+
+        steps.push({
+          stepIndex: t,
+          page: page,
+          isHit: isHit,
+          targetIdx: targetIdx,
+          victimPage: victimPage,
+          frames: frames.slice(),
+          refBits: refBits.slice(),
+          lastUsed: lastUsed.slice(),
+          clockHand: clockHand,
+          reason: reason,
+          structureLabel: structureLabel,
+          structureNodes: structureNodes
+        });
+      }
+
+      const total = tokens.length;
+      return {
+        algorithm: algo,
+        frameCount: frameCount,
+        total: total,
+        faults: faults,
+        hits: hits,
+        evictions: evictions,
+        faultRate: total > 0 ? (faults / total) * 100 : 0,
+        hitRate: total > 0 ? (hits / total) * 100 : 0,
+        steps: steps
+      };
+    }
+
+    function runFullSimulation() {
+      const bench = {};
+      for (let i = 0; i < ALGO_LIST.length; i += 1) {
+        const alg = ALGO_LIST[i];
+        bench[alg] = simulateAlgorithm(alg, appState.tokens, appState.frameCount);
+      }
+      appState.allBenchSims = bench;
+      appState.lastSim = bench[appState.algorithm];
+
+      if (appState.currentStep >= appState.tokens.length) {
+        appState.currentStep = Math.max(0, appState.tokens.length - 1);
+      }
+
+      renderAll();
+      persistState();
+    }
+
+    function renderAll() {
+      renderHeaderAndControls();
+      renderMetrics();
+      renderMatrix();
+      renderStepInspector();
+      renderBenchmark();
+      renderBeladyAnalysis();
+    }
+
+    function renderHeaderAndControls() {
+      for (let i = 0; i < ALGO_LIST.length; i += 1) {
+        const alg = ALGO_LIST[i];
+        const btn = document.getElementById(`algo-btn-${alg}`);
+        if (btn) {
+          btn.setAttribute(`aria-pressed`, alg === appState.algorithm ? `true` : `false`);
+        }
+      }
+
+      const slider = document.getElementById(`frame-slider-input`);
+      const numInput = document.getElementById(`frame-number-input`);
+      if (slider && Number(slider.value) !== appState.frameCount) {
+        slider.value = String(appState.frameCount);
+      }
+      if (numInput && Number(numInput.value) !== appState.frameCount) {
+        numInput.value = String(appState.frameCount);
+      }
+
+      const lenBadge = document.getElementById(`sequence-length-badge`);
+      if (lenBadge) {
+        lenBadge.textContent = `${appState.tokens.length} REFERENCES`;
+      }
+
+      const policyLabel = document.getElementById(`active-policy-label`);
+      if (policyLabel) {
+        policyLabel.textContent = `ACTIVE POLICY · ${appState.algorithm.toUpperCase()} · ${appState.frameCount} FRAMES`;
+      }
+
+      const presetKeys = Object.keys(PRESETS);
+      for (let i = 0; i < presetKeys.length; i += 1) {
+        const key = presetKeys[i];
+        const chip = document.getElementById(`preset-btn-${key}`);
+        if (chip) {
+          if (appState.activePreset === key) {
+            chip.classList.add(`is-active`);
+          } else {
+            chip.classList.remove(`is-active`);
+          }
+        }
+      }
+    }
+
+    function renderMetrics() {
+      const sim = appState.lastSim;
+      const optSim = appState.allBenchSims.OPT;
+      const fifoSim = appState.allBenchSims.FIFO;
+      const lruSim = appState.allBenchSims.LRU;
+      if (!sim) return;
+
+      const elTotal = document.getElementById(`metric-total`);
+      const elFramesNote = document.getElementById(`metric-frames-note`);
+      const elFaults = document.getElementById(`metric-faults`);
+      const elFaultRate = document.getElementById(`metric-fault-rate`);
+      const elHits = document.getElementById(`metric-hits`);
+      const elHitRate = document.getElementById(`metric-hit-rate`);
+      const elEvictions = document.getElementById(`metric-evictions`);
+      const elOptGap = document.getElementById(`metric-opt-gap`);
+      const elDiffBadge = document.getElementById(`algo-diff-badge`);
+
+      if (elTotal) elTotal.textContent = String(sim.total);
+      if (elFramesNote) elFramesNote.textContent = `實體頁框數：${sim.frameCount} Frames`;
+      if (elFaults) elFaults.textContent = String(sim.faults);
+      if (elFaultRate) elFaultRate.textContent = `缺頁率：${sim.faultRate.toFixed(1)}%`;
+      if (elHits) elHits.textContent = String(sim.hits);
+      if (elHitRate) elHitRate.textContent = `命中率：${sim.hitRate.toFixed(1)}%`;
+      if (elEvictions) elEvictions.textContent = String(sim.evictions);
+
+      if (elOptGap && optSim) {
+        const diff = sim.faults - optSim.faults;
+        if (sim.algorithm === `OPT`) {
+          elOptGap.textContent = `理論最佳下界（OPT Baseline）`;
+        } else if (diff === 0) {
+          elOptGap.textContent = `已達與 OPT 相同之最佳缺頁數`;
+        } else {
+          elOptGap.textContent = `與理論最佳 OPT 差距：+${diff} Faults`;
+        }
+      }
+
+      if (elDiffBadge && fifoSim && lruSim) {
+        if (fifoSim.faults === lruSim.faults) {
+          elDiffBadge.textContent = `FIFO (${fifoSim.faults}) = LRU (${lruSim.faults}) 缺頁數相同`;
+          elDiffBadge.className = `status-chip info`;
+        } else if (lruSim.faults < fifoSim.faults) {
+          elDiffBadge.textContent = `LRU (${lruSim.faults}) 優於 FIFO (${fifoSim.faults}) · 少 ${fifoSim.faults - lruSim.faults} 次缺頁`;
+          elDiffBadge.className = `status-chip hit`;
+        } else {
+          elDiffBadge.textContent = `FIFO (${fifoSim.faults}) 少於 LRU (${lruSim.faults}) · 差 ${lruSim.faults - fifoSim.faults} 次`;
+          elDiffBadge.className = `status-chip warn`;
+        }
+      }
+    }
+
+    function renderMatrix() {
+      const sim = appState.lastSim;
+      const thead = document.getElementById(`matrix-thead`);
+      const tbody = document.getElementById(`matrix-tbody`);
+      if (!sim || !thead || !tbody) return;
+
+      const cur = appState.currentStep;
+      const steps = sim.steps;
+
+      // Build header row (Step numbers)
+      let headHtml = `<tr><th>步驟 Step</th>`;
+      for (let t = 0; t < steps.length; t += 1) {
+        const isActive = t === cur;
+        const isFuture = t > cur;
+        const cls = [isActive ? `col-active-head` : ``, isFuture ? `col-future` : ``].filter(Boolean).join(` `);
+        headHtml += `<th class="${cls}"><button type="button" class="matrix-step-btn" onclick="jumpToStep(${t})" aria-label="跳至步驟 ${t + 1}">#${t + 1}</button></th>`;
+      }
+      headHtml += `</tr>`;
+      thead.innerHTML = headHtml;
+
+      // Row 1: Referenced Page
+      let bodyHtml = `<tr><th>存取頁面</th>`;
+      for (let t = 0; t < steps.length; t += 1) {
+        const isActive = t === cur;
+        const isFuture = t > cur;
+        const cls = [isActive ? `col-active-cell` : ``, isFuture ? `col-future` : ``].filter(Boolean).join(` `);
+        bodyHtml += `<td class="${cls} cell-ref-val">${escapeHtml(steps[t].page)}</td>`;
+      }
+      bodyHtml += `</tr>`;
+
+      // Row 2: Hit / Fault status
+      bodyHtml += `<tr><th>存取結果</th>`;
+      for (let t = 0; t < steps.length; t += 1) {
+        const st = steps[t];
+        const isActive = t === cur;
+        const isFuture = t > cur;
+        const cls = [isActive ? `col-active-cell` : ``, isFuture ? `col-future` : ``].filter(Boolean).join(` `);
+        const chipCls = st.isHit ? `hit` : `fault`;
+        const chipText = st.isHit ? `HIT` : `FAULT`;
+        bodyHtml += `<td class="${cls}"><span class="status-chip ${chipCls}">${chipText}</span></td>`;
+      }
+      bodyHtml += `</tr>`;
+
+      // Rows 3..2+frameCount: Each physical Frame
+      for (let f = 0; f < sim.frameCount; f += 1) {
+        bodyHtml += `<tr><th>Frame F${f}</th>`;
+        for (let t = 0; t < steps.length; t += 1) {
+          const st = steps[t];
+          const isActive = t === cur;
+          const isFuture = t > cur;
+          const val = st.frames[f];
+          const isTarget = st.targetIdx === f;
+
+          const cellClasses = [`cell-frame-val`];
+          if (isActive) cellClasses.push(`col-active-cell`);
+          if (isFuture) cellClasses.push(`col-future`);
+          if (val === null) {
+            cellClasses.push(`cell-frame-empty`);
+          } else if (isTarget && st.isHit) {
+            cellClasses.push(`cell-frame-hit`);
+          } else if (isTarget && !st.isHit) {
+            cellClasses.push(`cell-frame-replaced`);
+          }
+
+          let subMeta = ``;
+          if (val !== null && sim.algorithm === `Clock`) {
+            const ptrMark = st.clockHand === f ? `*` : ``;
+            subMeta = `<span class="cell-sub-meta">R=${st.refBits[f]}${ptrMark}</span>`;
+          }
+
+          bodyHtml += `<td class="${cellClasses.join(` `)}">${val === null ? `-` : escapeHtml(val)}${subMeta}</td>`;
+        }
+        bodyHtml += `</tr>`;
+      }
+
+      // Final Row: Victim Evicted
+      bodyHtml += `<tr><th>換出受害頁</th>`;
+      for (let t = 0; t < steps.length; t += 1) {
+        const st = steps[t];
+        const isActive = t === cur;
+        const isFuture = t > cur;
+        const cls = [isActive ? `col-active-cell` : ``, isFuture ? `col-future` : ``].filter(Boolean).join(` `);
+        const victimStr = st.victimPage !== null ? escapeHtml(st.victimPage) : `-`;
+        bodyHtml += `<td class="${cls}">${victimStr}</td>`;
+      }
+      bodyHtml += `</tr>`;
+
+      tbody.innerHTML = bodyHtml;
+
+      // Scroll active column gently into view if out of horizontal bounds
+      const container = document.getElementById(`matrix-scroll-container`);
+      if (container) {
+        const activeHead = thead.querySelector(`.col-active-head`);
+        if (activeHead) {
+          const cRect = container.getBoundingClientRect();
+          const hRect = activeHead.getBoundingClientRect();
+          if (hRect.right > cRect.right - 16 || hRect.left < cRect.left + 120) {
+            const targetScroll = activeHead.offsetLeft - container.clientWidth / 2 + activeHead.offsetWidth / 2;
+            const safeLeft = Math.max(0, targetScroll);
+            if (typeof container.scrollTo === `function`) {
+              container.scrollTo({ left: safeLeft, behavior: `smooth` });
+            } else {
+              container.scrollLeft = safeLeft;
+            }
+          }
+        }
+      }
+    }
+
+    function renderStepInspector() {
+      const sim = appState.lastSim;
+      if (!sim || sim.steps.length === 0) return;
+
+      const cur = Math.min(appState.currentStep, sim.steps.length - 1);
+      const st = sim.steps[cur];
+
+      const counterLabel = document.getElementById(`step-counter-label`);
+      if (counterLabel) {
+        counterLabel.textContent = `STEP ${cur + 1} / ${sim.steps.length}`;
+      }
+
+      const btnFirst = document.getElementById(`btn-step-first`);
+      const btnPrev = document.getElementById(`btn-step-prev`);
+      const btnNext = document.getElementById(`btn-step-next`);
+      const btnLast = document.getElementById(`btn-step-last`);
+      if (btnFirst) btnFirst.disabled = cur === 0;
+      if (btnPrev) btnPrev.disabled = cur === 0;
+      if (btnNext) btnNext.disabled = cur === sim.steps.length - 1;
+      if (btnLast) btnLast.disabled = cur === sim.steps.length - 1;
+
+      const traceBox = document.getElementById(`trace-box`);
+      if (traceBox) {
+        traceBox.classList.remove(`is-hit-step`, `is-fault-step`);
+        traceBox.classList.add(st.isHit ? `is-hit-step` : `is-fault-step`);
+      }
+
+      const stepTag = document.getElementById(`trace-step-tag`);
+      const statusChip = document.getElementById(`trace-status-chip`);
+      const victimChip = document.getElementById(`trace-victim-chip`);
+      const reasonText = document.getElementById(`trace-reason-text`);
+      const structLabel = document.getElementById(`trace-structure-label`);
+      const structPills = document.getElementById(`trace-state-pills`);
+
+      if (stepTag) stepTag.textContent = `KERNEL TRACE · STEP #${cur + 1} · PAGE ${st.page}`;
+      if (statusChip) {
+        statusChip.textContent = st.isHit ? `PAGE HIT` : `PAGE FAULT`;
+        statusChip.className = `status-chip ${st.isHit ? `hit` : `fault`}`;
+      }
+      if (victimChip) {
+        victimChip.textContent = st.victimPage !== null ? `EVICTED: ${st.victimPage} → LOADED: ${st.page}` : `NO EVICTION`;
+      }
+      if (reasonText) reasonText.textContent = st.reason;
+      if (structLabel) structLabel.textContent = st.structureLabel;
+
+      if (structPills) {
+        let pillsHtml = ``;
+        for (let i = 0; i < st.structureNodes.length; i += 1) {
+          const node = st.structureNodes[i];
+          const nodeCls = node.highlight ? `state-node is-pointer` : `state-node`;
+          pillsHtml += `<span class="${nodeCls}">${escapeHtml(node.text)}</span>`;
+        }
+        structPills.innerHTML = pillsHtml;
+      }
+    }
+
+    function renderBenchmark() {
+      const bench = appState.allBenchSims;
+      const optFaults = bench.OPT ? bench.OPT.faults : 0;
+
+      const previewEl = document.getElementById(`acc-bench-preview`);
+      if (previewEl && bench.FIFO && bench.LRU && bench.OPT && bench.Clock) {
+        previewEl.textContent = `FIFO ${bench.FIFO.faults} · LRU ${bench.LRU.faults} · OPT ${bench.OPT.faults} · Clock ${bench.Clock.faults}`;
+      }
+
+      const badgeEl = document.getElementById(`acc-bench-badge`);
+      if (badgeEl && bench.FIFO && bench.LRU) {
+        if (bench.FIFO.faults !== bench.LRU.faults) {
+          badgeEl.textContent = `FIFO ≠ LRU 差異案`;
+          badgeEl.className = `status-chip hit`;
+        } else {
+          badgeEl.textContent = `FIFO = LRU`;
+          badgeEl.className = `status-chip info`;
+        }
+      }
+
+      const tbody = document.getElementById(`benchmark-tbody`);
+      if (tbody) {
+        let html = ``;
+        for (let i = 0; i < ALGO_LIST.length; i += 1) {
+          const alg = ALGO_LIST[i];
+          const s = bench[alg];
+          if (!s) continue;
+          const isCur = alg === appState.algorithm;
+          const gap = s.faults - optFaults;
+          const gapLabel = alg === `OPT` ? `基準 (0)` : `+${gap}`;
+          html += `<tr class="${isCur ? `is-current-algo` : ``}">
+            <td><strong>${alg.toUpperCase()}</strong></td>
+            <td>${s.faults}</td>
+            <td>${s.hits}</td>
+            <td>${s.faultRate.toFixed(1)}%</td>
+            <td>${s.evictions}</td>
+            <td>${gapLabel}</td>
+          </tr>`;
+        }
+        tbody.innerHTML = html;
+      }
+
+      const insightEl = document.getElementById(`benchmark-insight`);
+      if (insightEl && bench.FIFO && bench.LRU && bench.OPT && bench.Clock) {
+        const diff = bench.FIFO.faults - bench.LRU.faults;
+        if (diff > 0) {
+          insightEl.className = `insight-banner`;
+          insightEl.innerHTML = `<span><strong>比較結論：</strong>在此序列（${appState.frameCount} Frames）下，<strong>LRU 表現優於 FIFO</strong>，少發生 <strong>${diff} 次 Page Fault</strong>（缺頁率由 ${bench.FIFO.faultRate.toFixed(1)}% 降至 ${bench.LRU.faultRate.toFixed(1)}%）；Clock 則產生 ${bench.Clock.faults} 次缺頁。</span>`;
+        } else if (diff < 0) {
+          insightEl.className = `insight-banner is-warning`;
+          insightEl.innerHTML = `<span><strong>比較結論：</strong>在此特定序列（${appState.frameCount} Frames）下，FIFO 反而比 LRU 少 ${Math.abs(diff)} 次缺頁（FIFO ${bench.FIFO.faults} vs LRU ${bench.LRU.faults}），此為少見的反直覺序列特徵，可切換至「Belady 趨勢分析」觀察頁框增減變化。</span>`;
+        } else {
+          insightEl.className = `insight-banner is-warning`;
+          insightEl.innerHTML = `<span><strong>比較結論：</strong>目前參數下 FIFO 與 LRU 均為 ${bench.FIFO.faults} 次缺頁。建議嘗試「FIFO vs LRU 差異＆Belady 異常」或「工作集局部性」預設案例以觀察明顯差距。</span>`;
+        }
+      }
+
+      // Render SVG horizontal bar comparison chart
+      const svg = document.getElementById(`benchmark-svg`);
+      if (svg) {
+        const total = Math.max(1, appState.tokens.length);
+        const barMaxW = 240;
+        const leftX = 82;
+        const startY = 26;
+        const rowGap = 46;
+        const barH = 22;
+
+        let svgHtml = ``;
+        // Grid lines
+        const ticks = [0, 0.25, 0.5, 0.75, 1];
+        for (let t = 0; t < ticks.length; t += 1) {
+          const x = leftX + ticks[t] * barMaxW;
+          const labelVal = Math.round(ticks[t] * total);
+          svgHtml += `<line x1="${x}" y1="14" x2="${x}" y2="196" stroke="var(--outline-variant)" stroke-width="1" />`;
+          svgHtml += `<text x="${x}" y="212" text-anchor="middle" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">${labelVal}</text>`;
+        }
+
+        for (let i = 0; i < ALGO_LIST.length; i += 1) {
+          const alg = ALGO_LIST[i];
+          const s = bench[alg];
+          if (!s) continue;
+          const y = startY + i * rowGap;
+          const faultW = (s.faults / total) * barMaxW;
+          const hitW = (s.hits / total) * barMaxW;
+
+          svgHtml += `<text x="12" y="${y + 15}" fill="var(--on-surface)" font-family="var(--font-label)" font-size="12" font-weight="600">${alg.toUpperCase()}</text>`;
+          svgHtml += `<rect x="${leftX}" y="${y}" width="${faultW.toFixed(1)}" height="${barH}" rx="3" fill="var(--data-4)" />`;
+          svgHtml += `<rect x="${(leftX + faultW).toFixed(1)}" y="${y}" width="${hitW.toFixed(1)}" height="${barH}" rx="3" fill="var(--data-2)" />`;
+          svgHtml += `<text x="${leftX + barMaxW + 10}" y="${y + 15}" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">${s.faults}F / ${s.hits}H</text>`;
+        }
+        svg.innerHTML = svgHtml;
+      }
+    }
+
+    function renderBeladyAnalysis() {
+      const frameRange = [1, 2, 3, 4, 5, 6, 7, 8];
+      const series = { FIFO: [], LRU: [], OPT: [], Clock: [] };
+
+      for (let fIdx = 0; fIdx < frameRange.length; fIdx += 1) {
+        const fc = frameRange[fIdx];
+        for (let a = 0; a < ALGO_LIST.length; a += 1) {
+          const alg = ALGO_LIST[a];
+          const res = simulateAlgorithm(alg, appState.tokens, fc);
+          series[alg].push(res.faults);
+        }
+      }
+
+      // Detect Belady's Anomaly in FIFO
+      const anomalies = [];
+      for (let i = 0; i < frameRange.length - 1; i += 1) {
+        if (series.FIFO[i + 1] > series.FIFO[i]) {
+          anomalies.push({
+            fromFrame: frameRange[i],
+            toFrame: frameRange[i + 1],
+            fromFaults: series.FIFO[i],
+            toFaults: series.FIFO[i + 1]
+          });
+        }
+      }
+
+      const beladyBadge = document.getElementById(`acc-belady-badge`);
+      const beladyPreview = document.getElementById(`acc-belady-preview`);
+      if (anomalies.length > 0) {
+        const firstA = anomalies[0];
+        if (beladyBadge) {
+          beladyBadge.textContent = `偵測到 Belady 異常`;
+          beladyBadge.className = `status-chip warn`;
+        }
+        if (beladyPreview) {
+          beladyPreview.textContent = `FIFO 在 F=${firstA.fromFrame}→${firstA.toFrame} 缺頁 ${firstA.fromFaults}→${firstA.toFaults}`;
+        }
+      } else {
+        if (beladyBadge) {
+          beladyBadge.textContent = `FRAME 1–8 掃描`;
+          beladyBadge.className = `status-chip info`;
+        }
+        if (beladyPreview) {
+          beladyPreview.textContent = `目前序列無 Belady 異常`;
+        }
+      }
+
+      const diagBanner = document.getElementById(`belady-diagnostic-banner`);
+      if (diagBanner) {
+        if (anomalies.length > 0) {
+          const details = anomalies.map(function (a) {
+            return `Frame ${a.fromFrame} (${a.fromFaults} 次) → Frame ${a.toFrame} (${a.toFaults} 次)`;
+          }).join(`；`);
+          diagBanner.className = `insight-banner is-warning`;
+          diagBanner.innerHTML = `<span><strong>Belady's Anomaly 偵測警報：</strong>在此參考序列中，FIFO 出現頁框數增加但 Page Fault 不降反升的異常現象：${details}。相比之下，LRU 與 OPT 屬於 Stack Algorithm，缺頁數維持單調不增。</span>`;
+        } else {
+          diagBanner.className = `insight-banner`;
+          diagBanner.innerHTML = `<span><strong>趨勢診斷：</strong>目前序列在 Frame 1–8 區間內，FIFO 缺頁數未出現反升現象。若想親眼驗證 Belady 異常，可載入經典異常序列（<code>1 2 3 4 1 2 5 1 2 3 4 5</code>）。</span><button type="button" class="btn-secondary" onclick="loadPreset('belady')">載入 Belady 異常範例</button>`;
+        }
+      }
+
+      // Render Table
+      const thead = document.getElementById(`belady-thead`);
+      const tbody = document.getElementById(`belady-tbody`);
+      if (thead && tbody) {
+        let hHtml = `<tr><th>演算法 \\ Frames</th>`;
+        for (let i = 0; i < frameRange.length; i += 1) {
+          const f = frameRange[i];
+          const mark = f === appState.frameCount ? ` (目前)` : ``;
+          hHtml += `<th>F=${f}${mark}</th>`;
+        }
+        hHtml += `</tr>`;
+        thead.innerHTML = hHtml;
+
+        let bHtml = ``;
+        for (let a = 0; a < ALGO_LIST.length; a += 1) {
+          const alg = ALGO_LIST[a];
+          bHtml += `<tr class="${alg === appState.algorithm ? `is-current-algo` : ``}"><td><strong>${alg.toUpperCase()}</strong></td>`;
+          for (let i = 0; i < frameRange.length; i += 1) {
+            const val = series[alg][i];
+            const isBeladyBump = alg === `FIFO` && i > 0 && val > series.FIFO[i - 1];
+            bHtml += `<td>${isBeladyBump ? `<span class="status-chip warn">${val} ↑</span>` : val}</td>`;
+          }
+          bHtml += `</tr>`;
+        }
+        tbody.innerHTML = bHtml;
+      }
+
+      // Render SVG multi-line trend chart
+      const svg = document.getElementById(`belady-svg`);
+      if (svg) {
+        const W = 760;
+        const H = 250;
+        const padL = 50;
+        const padR = 26;
+        const padT = 22;
+        const padB = 34;
+        const plotW = W - padL - padR;
+        const plotH = H - padT - padB;
+        const maxFault = Math.max(1, appState.tokens.length);
+
+        const colorMap = {
+          FIFO: `var(--data-1)`,
+          LRU: `var(--data-2)`,
+          OPT: `var(--data-3)`,
+          Clock: `var(--data-4)`
+        };
+
+        let sHtml = ``;
+
+        // Horizontal Y gridlines (5 steps)
+        for (let g = 0; g <= 4; g += 1) {
+          const ratio = g / 4;
+          const y = padT + plotH - ratio * plotH;
+          const yVal = Math.round(ratio * maxFault);
+          sHtml += `<line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="var(--outline-variant)" stroke-width="1" />`;
+          sHtml += `<text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">${yVal}</text>`;
+        }
+
+        // X axis ticks (Frames 1..8) + highlight current Frame
+        for (let i = 0; i < frameRange.length; i += 1) {
+          const x = padL + (i / (frameRange.length - 1)) * plotW;
+          if (frameRange[i] === appState.frameCount) {
+            sHtml += `<line x1="${x.toFixed(1)}" y1="${padT}" x2="${x.toFixed(1)}" y2="${padT + plotH}" stroke="var(--primary)" stroke-width="1.5" stroke-dasharray="4 4" />`;
+          }
+          sHtml += `<text x="${x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="${frameRange[i] === appState.frameCount ? `var(--primary)` : `var(--on-surface-variant)`}" font-family="var(--font-label)" font-size="11" font-weight="600">F=${frameRange[i]}</text>`;
+        }
+
+        // Plot each algorithm line
+        for (let a = 0; a < ALGO_LIST.length; a += 1) {
+          const alg = ALGO_LIST[a];
+          const pts = series[alg];
+          const coords = pts.map(function (val, idx) {
+            const x = padL + (idx / (frameRange.length - 1)) * plotW;
+            const y = padT + plotH - (val / maxFault) * plotH;
+            return { x: x, y: y, val: val };
+          });
+          const pathD = coords.map(function (c, idx) {
+            return `${idx === 0 ? `M` : `L`}${c.x.toFixed(1)},${c.y.toFixed(1)}`;
+          }).join(` `);
+
+          sHtml += `<path d="${pathD}" fill="none" stroke="${colorMap[alg]}" stroke-width="2.2" stroke-linejoin="round" />`;
+
+          for (let cIdx = 0; cIdx < coords.length; cIdx += 1) {
+            const c = coords[cIdx];
+            const isBump = alg === `FIFO` && cIdx > 0 && pts[cIdx] > pts[cIdx - 1];
+            const r = isBump ? 5.5 : 3.5;
+            const strokeCol = isBump ? `var(--warning)` : `var(--background)`;
+            sHtml += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" fill="${colorMap[alg]}" stroke="${strokeCol}" stroke-width="1.5"><title>${alg} (F=${frameRange[cIdx]}): ${c.val} Faults</title></circle>`;
+          }
+        }
+
+        svg.innerHTML = sHtml;
+      }
+    }
+
+    /* User Interaction Handlers (Hoisted function declarations) */
+    function selectAlgorithm(algo) {
+      stopPlayback();
+      appState.algorithm = algo;
+      runFullSimulation();
+    }
+
+    function onFrameSliderInput(val) {
+      const parsed = clampInt(val, 1, 8, 3);
+      const numEl = document.getElementById(`frame-number-input`);
+      if (numEl) numEl.value = String(parsed);
+      appState.frameCount = parsed;
+      appState.activePreset = ``;
+      runFullSimulation();
+    }
+
+    function onFrameNumberInput(val) {
+      const parsed = clampInt(val, 1, 8, 3);
+      const sliderEl = document.getElementById(`frame-slider-input`);
+      if (sliderEl) sliderEl.value = String(parsed);
+      appState.frameCount = parsed;
+      appState.activePreset = ``;
+      runFullSimulation();
+    }
+
+    function onRefStringInput(val) {
+      appState.refString = val;
+      const inputEl = document.getElementById(`ref-string-input`);
+      const feedbackEl = document.getElementById(`validation-feedback`);
+      const parsed = parseReferenceString(val);
+      if (!parsed.ok) {
+        if (inputEl) inputEl.classList.add(`is-invalid`);
+        if (feedbackEl) {
+          feedbackEl.textContent = parsed.error;
+          feedbackEl.className = `validation-msg is-error`;
+        }
+        return;
+      }
+      if (inputEl) inputEl.classList.remove(`is-invalid`);
+      if (feedbackEl) {
+        feedbackEl.textContent = `偵測到 ${parsed.tokens.length} 步有效存取序列，已即時更新模擬結果。`;
+        feedbackEl.className = `validation-msg is-success`;
+      }
+      appState.tokens = parsed.tokens;
+      appState.activePreset = ``;
+      appState.currentStep = Math.max(0, parsed.tokens.length - 1);
+      stopPlayback();
+      runFullSimulation();
+    }
+
+    function onRefInputKeydown(ev) {
+      if (ev && ev.key === `Enter`) {
+        ev.preventDefault();
+        applyRefStringManual();
+      }
+    }
+
+    function applyRefStringManual() {
+      const inputEl = document.getElementById(`ref-string-input`);
+      if (!inputEl) return;
+      onRefStringInput(inputEl.value);
+    }
+
+    function loadPreset(presetKey) {
+      const preset = PRESETS[presetKey];
+      if (!preset) return;
+      stopPlayback();
+      appState.activePreset = presetKey;
+      appState.frameCount = preset.frames;
+      appState.refString = preset.seq;
+      const parsed = parseReferenceString(preset.seq);
+      appState.tokens = parsed.tokens;
+      appState.currentStep = Math.max(0, parsed.tokens.length - 1);
+
+      const inputEl = document.getElementById(`ref-string-input`);
+      if (inputEl) {
+        inputEl.value = preset.seq;
+        inputEl.classList.remove(`is-invalid`);
+      }
+      const feedbackEl = document.getElementById(`validation-feedback`);
+      if (feedbackEl) {
+        feedbackEl.textContent = preset.note;
+        feedbackEl.className = `validation-msg is-success`;
+      }
+
+      runFullSimulation();
+    }
+
+    function generateRandomSequence() {
+      stopPlayback();
+      const length = 16 + Math.floor(Math.random() * 6);
+      const maxPage = 6;
+      const arr = [];
+      for (let i = 0; i < length; i += 1) {
+        // Introduce slight temporal locality for realistic OS traces
+        if (i > 0 && Math.random() < 0.25) {
+          arr.push(arr[Math.max(0, i - 1 - Math.floor(Math.random() * 2))]);
+        } else {
+          arr.push(String(Math.floor(Math.random() * (maxPage + 1))));
+        }
+      }
+      const seqStr = arr.join(` `);
+      appState.activePreset = ``;
+      appState.refString = seqStr;
+      appState.tokens = arr;
+      appState.currentStep = arr.length - 1;
+
+      const inputEl = document.getElementById(`ref-string-input`);
+      if (inputEl) {
+        inputEl.value = seqStr;
+        inputEl.classList.remove(`is-invalid`);
+      }
+      const feedbackEl = document.getElementById(`validation-feedback`);
+      if (feedbackEl) {
+        feedbackEl.textContent = `已隨機產生 ${arr.length} 步頁面存取序列（頁面範圍 0–${maxPage}）。`;
+        feedbackEl.className = `validation-msg is-success`;
+      }
+      runFullSimulation();
+    }
+
+    /* Playback Controls */
+    function jumpToStep(stepIdx) {
+      stopPlayback();
+      const maxStep = Math.max(0, appState.tokens.length - 1);
+      appState.currentStep = clampInt(stepIdx, 0, maxStep, maxStep);
+      renderMatrix();
+      renderStepInspector();
+      persistState();
+    }
+
+    function jumpToLastStep() {
+      jumpToStep(Math.max(0, appState.tokens.length - 1));
+    }
+
+    function stepPrev() {
+      stopPlayback();
+      if (appState.currentStep > 0) {
+        appState.currentStep -= 1;
+        renderMatrix();
+        renderStepInspector();
+        persistState();
+      }
+    }
+
+    function stepNext() {
+      if (appState.currentStep < appState.tokens.length - 1) {
+        appState.currentStep += 1;
+        renderMatrix();
+        renderStepInspector();
+        persistState();
+        return true;
+      }
+      return false;
+    }
+
+    function togglePlayback() {
+      if (appState.isPlaying) {
+        stopPlayback();
+        return;
+      }
+      if (appState.currentStep >= appState.tokens.length - 1) {
+        appState.currentStep = 0;
+        renderMatrix();
+        renderStepInspector();
+      }
+      appState.isPlaying = true;
+      updatePlayIcon();
+      appState.timerId = setInterval(function () {
+        const moved = stepNext();
+        if (!moved) {
+          stopPlayback();
+        }
+      }, appState.playbackSpeedMs);
+    }
+
+    function stopPlayback() {
+      if (appState.timerId !== null) {
+        clearInterval(appState.timerId);
+        appState.timerId = null;
+      }
+      appState.isPlaying = false;
+      updatePlayIcon();
+    }
+
+    function setPlaybackSpeed(msVal) {
+      const parsed = clampInt(msVal, 150, 2000, 650);
+      appState.playbackSpeedMs = parsed;
+      if (appState.isPlaying) {
+        stopPlayback();
+        togglePlayback();
+      }
+    }
+
+    function updatePlayIcon() {
+      const btn = document.getElementById(`btn-play-toggle`);
+      const svg = document.getElementById(`play-icon-svg`);
+      if (!btn || !svg) return;
+      if (appState.isPlaying) {
+        btn.classList.add(`is-playing`);
+        svg.innerHTML = `<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>`;
+      } else {
+        btn.classList.remove(`is-playing`);
+        svg.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"/>`;
+      }
+    }
+
+    /* Accordion Toggle */
+    function toggleAccordion(key) {
+      const trigger = document.getElementById(`acc-trigger-${key}`);
+      const body = document.getElementById(`acc-body-${key}`);
+      if (!trigger || !body) return;
+      const willOpen = trigger.getAttribute(`aria-expanded`) !== `true`;
+      trigger.setAttribute(`aria-expanded`, willOpen ? `true` : `false`);
+      body.hidden = !willOpen;
+      appState.openAccordions[key] = willOpen;
+      persistState();
+    }
+
+    function applyAccordionStates() {
+      const keys = [`bench`, `belady`, `theory`];
+      for (let i = 0; i < keys.length; i += 1) {
+        const k = keys[i];
+        const isOpen = Boolean(appState.openAccordions[k]);
+        const trigger = document.getElementById(`acc-trigger-${k}`);
+        const body = document.getElementById(`acc-body-${k}`);
+        if (trigger && body) {
+          trigger.setAttribute(`aria-expanded`, isOpen ? `true` : `false`);
+          body.hidden = !isOpen;
+        }
+      }
+    }
+
+    /* Export CSV */
+    function exportSimulationCsv() {
+      const sim = appState.lastSim;
+      if (!sim) return;
+      const headerCols = [`Step`, `ReferencedPage`, `Result`, `EvictedVictim`];
+      for (let f = 0; f < sim.frameCount; f += 1) {
+        headerCols.push(`Frame_F${f}`);
+      }
+      headerCols.push(`Reason`);
+      const rows = [headerCols.join(`,`)];
+
+      for (let t = 0; t < sim.steps.length; t += 1) {
+        const st = sim.steps[t];
+        const line = [
+          String(t + 1),
+          st.page,
+          st.isHit ? `HIT` : `FAULT`,
+          st.victimPage !== null ? st.victimPage : `-`
+        ];
+        for (let f = 0; f < sim.frameCount; f += 1) {
+          line.push(st.frames[f] !== null ? st.frames[f] : `-`);
+        }
+        line.push(`"${st.reason.replace(/"/g, `""`)}"`);
+        rows.push(line.join(`,`));
+      }
+      const csvContent = `\uFEFF` + rows.join(`\n`);
+      const filename = `page_replacement_${sim.algorithm}_F${sim.frameCount}.csv`;
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === `function`) {
+        window.notebookAppApi.triggerFileDownload({
+          content: csvContent,
+          contentType: `text/csv`,
+          encoding: `UTF-8`,
+          filename: filename
+        });
+      } else {
+        const blob = new Blob([csvContent], { type: `text/csv;charset=utf-8;` });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement(`a`);
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    /* Utilities */
+    function clampInt(val, min, max, fallback) {
+      const n = parseInt(val, 10);
+      if (Number.isNaN(n)) return fallback;
+      return Math.max(min, Math.min(max, n));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, `&amp;`)
+        .replace(/</g, `&lt;`)
+        .replace(/>/g, `&gt;`)
+        .replace(/"/g, `&quot;`)
+        .replace(/'/g, `&#39;`);
+    }
+
+    /* State Persistence via Gemini Notebook Shim API */
+    async function persistState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) {
+        return;
+      }
+      try {
+        await window.notebookAppApi.setAppState({
+          algorithm: appState.algorithm,
+          frameCount: appState.frameCount,
+          refString: appState.refString,
+          activePreset: appState.activePreset,
+          currentStep: appState.currentStep,
+          openAccordions: appState.openAccordions
+        });
+      } catch (e) {
+        // Silently ignore storage persistence errors in preview
+      }
+    }
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved && typeof saved === `object`) {
+            if (ALGO_LIST.indexOf(saved.algorithm) !== -1) {
+              appState.algorithm = saved.algorithm;
+            }
+            if (typeof saved.frameCount === `number`) {
+              appState.frameCount = clampInt(saved.frameCount, 1, 8, 3);
+            }
+            if (typeof saved.refString === `string`) {
+              const parsed = parseReferenceString(saved.refString);
+              if (parsed.ok) {
+                appState.refString = saved.refString;
+                appState.tokens = parsed.tokens;
+                const refInput = document.getElementById(`ref-string-input`);
+                if (refInput) refInput.value = saved.refString;
+              }
+            }
+            if (typeof saved.activePreset === `string`) {
+              appState.activePreset = saved.activePreset;
+            }
+            if (typeof saved.currentStep === `number`) {
+              appState.currentStep = clampInt(saved.currentStep, 0, Math.max(0, appState.tokens.length - 1), Math.max(0, appState.tokens.length - 1));
+            }
+            if (saved.openAccordions && typeof saved.openAccordions === `object`) {
+              appState.openAccordions = {
+                bench: Boolean(saved.openAccordions.bench),
+                belady: Boolean(saved.openAccordions.belady),
+                theory: Boolean(saved.openAccordions.theory)
+              };
+            }
+          }
+        } catch (e) {
+          // Fall back to default preset state
+        }
+      }
+
+      applyAccordionStates();
+      runFullSimulation();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener(`DOMContentLoaded`, initApp);
+  </script>
+</body>
+</html>
