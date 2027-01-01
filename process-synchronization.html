@@ -1,0 +1,2629 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="tool">
+  <meta name="design-style" content="aurora">
+  <title>Task 2｜程序同步模擬器 — Process Synchronization</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* Page and surfaces: deep oceanic slate steps */
+      --background: #0c1214;
+      --surface-container-low: #111a1e;
+      --surface-container: #152024;
+      --surface-container-high: #1c2a30;
+
+      /* Text */
+      --on-surface: #edf3f5;
+      --on-surface-variant: #94a8b0;
+
+      /* Borders */
+      --outline: #38515c;
+      --outline-variant: #213138;
+
+      /* Accents */
+      --primary: #63c7d6;
+      --on-primary: #081214;
+      --primary-container: #163840;
+      --on-primary-container: #c7f0f7;
+      --secondary: #5d7882;
+      --tertiary: #87d69b;
+      --error: #f27474;
+      --on-error: #1a0606;
+
+      /* Data series */
+      --data-1: #63c7d6;
+      --data-2: #87d69b;
+      --data-3: #e8b954;
+      --data-4: #f08c70;
+      --data-context: #415861;
+
+      /* Fonts */
+      --font-headline: 'Instrument Sans', 'Noto Sans TC', sans-serif;
+      --font-body: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+      --font-label: 'Geist Mono', 'Noto Sans TC', monospace;
+
+      /* Shape */
+      --rounded: 0.5rem;
+      --rounded-lg: 0.75rem;
+      --rounded-full: 9999px;
+
+      /* Style effects */
+      --hairline: 1px solid var(--outline-variant);
+      --hairline-strong: 1px solid var(--outline);
+      --panel-gradient: linear-gradient(180deg, #162226 0%, #111a1e 100%);
+      --heading-tracking: -0.025em;
+      --label-tracking: 0.06em;
+      --sage-tint: color-mix(in srgb, var(--tertiary) 13%, transparent);
+      --cyan-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+
+      /* Shared semantic & tint tokens */
+      --positive: #87d69b;
+      --warning: #e8b954;
+      --focus: #63c7d6;
+      --amber-tint: color-mix(in srgb, var(--warning) 14%, transparent);
+      --amber-border: color-mix(in srgb, var(--warning) 38%, transparent);
+      --error-tint: color-mix(in srgb, var(--error) 14%, transparent);
+      --error-border: color-mix(in srgb, var(--error) 40%, transparent);
+      --sage-border: color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --cyan-border: color-mix(in srgb, var(--primary) 40%, transparent);
+      --coral-tint: color-mix(in srgb, var(--data-4) 14%, transparent);
+
+      /* Type scale (Focused Tool) */
+      --display-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.25rem);
+      --headline-size: clamp(1.15rem, 1.05rem + 0.4vw, 1.375rem);
+      --subhead-size: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+      --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+      --label-size: 0.75rem;
+
+      /* Spacing scale */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 6rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      overflow-x: clip;
+      margin: 0;
+      padding: 0;
+      background-color: var(--background);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    header { position: static !important; }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+      color: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-lg);
+      padding: var(--space-lg);
+      max-width: 1220px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Top Navigation & Header */
+    .console-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: var(--hairline);
+    }
+
+    .back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      border: var(--hairline-strong);
+      background-color: var(--surface-container-low);
+      color: var(--primary);
+      text-decoration: none;
+      font-family: var(--font-label);
+      font-size: 0.875rem;
+      font-weight: 500;
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out);
+    }
+    .back-link:hover {
+      background-color: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+    .back-link:active {
+      transform: translateY(1px);
+    }
+
+    .route-breadcrumb {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      letter-spacing: 0.03em;
+    }
+
+    .page-header {
+      display: grid;
+      gap: var(--space-sm);
+    }
+    .page-title {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--display-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.15;
+      color: var(--on-surface);
+    }
+    .page-subtitle {
+      margin: 0;
+      max-width: 68ch;
+      color: var(--on-surface-variant);
+      font-size: var(--body-size);
+      line-height: 1.6;
+    }
+
+    /* Accordion Panels */
+    .accordion-stack {
+      display: grid;
+      gap: var(--space-md);
+    }
+
+    .accordion-panel {
+      background: var(--panel-gradient);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      overflow: hidden;
+      transition: border-color var(--dur-short) var(--ease-out);
+    }
+    .accordion-panel[data-open="true"] {
+      border-color: var(--outline);
+    }
+
+    .accordion-trigger {
+      width: 100%;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding: var(--space-md) var(--space-lg);
+      background: transparent;
+      border: 0;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color var(--dur-micro) var(--ease-out);
+    }
+    .accordion-trigger:hover {
+      background-color: var(--surface-container-high);
+    }
+
+    .accordion-title-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm) var(--space-md);
+    }
+
+    .accordion-index {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      background: var(--cyan-tint);
+      border: 1px solid var(--cyan-border);
+      padding: 2px var(--space-sm);
+      border-radius: var(--rounded);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .accordion-heading {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--headline-size);
+      font-weight: 600;
+      letter-spacing: var(--heading-tracking);
+      color: var(--on-surface);
+    }
+
+    .accordion-meta-group {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      flex-shrink: 0;
+    }
+
+    .accordion-summary-chip {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      background-color: var(--background);
+      border: var(--hairline);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      white-space: nowrap;
+    }
+    .accordion-summary-chip.is-safe {
+      color: var(--tertiary);
+      background-color: var(--sage-tint);
+      border-color: var(--sage-border);
+    }
+    .accordion-summary-chip.is-danger {
+      color: var(--error);
+      background-color: var(--error-tint);
+      border-color: var(--error-border);
+    }
+    .accordion-summary-chip.is-warn {
+      color: var(--warning);
+      background-color: var(--amber-tint);
+      border-color: var(--amber-border);
+    }
+
+    .accordion-chevron {
+      width: 20px;
+      height: 20px;
+      color: var(--on-surface-variant);
+      transition: transform var(--dur-short) var(--ease-in-out), color var(--dur-micro) var(--ease-out);
+      flex-shrink: 0;
+    }
+    .accordion-panel[data-open="true"] .accordion-chevron {
+      transform: rotate(180deg);
+      color: var(--primary);
+    }
+
+    .accordion-body {
+      border-top: var(--hairline);
+      padding: var(--space-lg);
+      display: grid;
+      gap: var(--space-lg);
+      container-type: inline-size;
+    }
+    @container (max-width: 540px) {
+      .controls-grid {
+        grid-template-columns: 1fr;
+      }
+      .stage-metrics {
+        grid-template-columns: 1fr;
+      }
+    }
+    .accordion-body[hidden] {
+      display: none;
+    }
+
+    /* Controls & Wells */
+    .well {
+      background-color: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(185px, 100%), 1fr));
+      gap: var(--space-md);
+      align-items: end;
+    }
+
+    .field-group {
+      display: grid;
+      gap: var(--space-xs);
+    }
+
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--on-surface-variant);
+      font-weight: 500;
+    }
+
+    .segmented-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: var(--space-xs);
+      background-color: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-xs);
+    }
+
+    .seg-btn {
+      min-height: 40px;
+      padding: var(--space-xs) var(--space-sm);
+      border: 0;
+      border-radius: calc(var(--rounded) - 2px);
+      background: transparent;
+      color: var(--on-surface-variant);
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out);
+    }
+    .seg-btn:hover {
+      color: var(--on-surface);
+      background-color: var(--surface-container-high);
+    }
+    .seg-btn[aria-pressed="true"] {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      box-shadow: inset 0 0 0 1px var(--cyan-border);
+    }
+
+    .input-control, .select-control {
+      width: 100%;
+      min-height: 44px;
+      background-color: var(--background);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-md);
+      color: var(--on-surface);
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+      transition: border-color var(--dur-micro) var(--ease-out);
+    }
+    .select-control {
+      padding-right: var(--space-xl);
+    }
+    .input-control:hover, .select-control:hover {
+      border-color: var(--primary);
+    }
+
+    .slider-wrap {
+      display: grid;
+      gap: var(--space-xs);
+      min-height: 44px;
+      align-content: center;
+    }
+    .slider-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: var(--space-sm);
+    }
+    .slider-val {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--primary);
+      cursor: pointer;
+      margin: 0;
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-md);
+      padding-top: var(--space-md);
+      border-top: var(--hairline);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: var(--hairline-strong);
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+      transition: background-color var(--dur-micro) var(--ease-out), border-color var(--dur-micro) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .btn:hover:not(:disabled) {
+      background-color: var(--surface-container-high);
+      border-color: var(--primary);
+    }
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: var(--on-primary);
+      border-color: var(--primary);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background-color: var(--on-primary-container);
+      border-color: var(--on-primary-container);
+    }
+
+    .btn-warn {
+      background-color: var(--amber-tint);
+      color: var(--warning);
+      border-color: var(--amber-border);
+    }
+    .btn-warn:hover:not(:disabled) {
+      background-color: var(--surface-container-high);
+      border-color: var(--warning);
+    }
+
+    .btn-safe {
+      background-color: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--sage-border);
+    }
+    .btn-safe:hover:not(:disabled) {
+      background-color: var(--surface-container-high);
+      border-color: var(--tertiary);
+    }
+
+    .btn-danger {
+      background-color: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+
+    /* Stage Metrics Row */
+    .stage-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .metric-card {
+      background-color: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md) var(--space-lg);
+      display: grid;
+      gap: var(--space-sm);
+      align-content: start;
+      transition: border-color var(--dur-short) var(--ease-out), transform var(--dur-micro) var(--ease-out);
+    }
+    .metric-card.flash-write {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px var(--cyan-tint);
+    }
+    .metric-card.flash-error {
+      border-color: var(--error);
+      box-shadow: 0 0 0 2px var(--error-tint);
+    }
+
+    .data-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--on-surface-variant);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .metric-hero {
+      display: flex;
+      align-items: baseline;
+      gap: var(--space-md);
+    }
+
+    .metric-value {
+      font-family: var(--font-headline);
+      font-size: clamp(2rem, 1.6rem + 1.4vw, 2.75rem);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: var(--heading-tracking);
+      line-height: 1.05;
+      color: var(--on-surface);
+    }
+
+    .metric-subrow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm) var(--space-md);
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      border-radius: var(--rounded);
+      padding: 2px var(--space-sm);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 500;
+      border: var(--hairline);
+      background-color: var(--surface-container);
+      color: var(--on-surface-variant);
+    }
+    .status-chip.safe {
+      background-color: var(--sage-tint);
+      color: var(--tertiary);
+      border-color: var(--sage-border);
+    }
+    .status-chip.cyan {
+      background-color: var(--cyan-tint);
+      color: var(--primary);
+      border-color: var(--cyan-border);
+    }
+    .status-chip.warn {
+      background-color: var(--amber-tint);
+      color: var(--warning);
+      border-color: var(--amber-border);
+    }
+    .status-chip.danger {
+      background-color: var(--error-tint);
+      color: var(--error);
+      border-color: var(--error-border);
+    }
+
+    /* Mutex Lock Visual */
+    .mutex-visual-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      min-height: 48px;
+    }
+    .lock-icon-box {
+      width: 44px;
+      height: 44px;
+      border-radius: var(--rounded);
+      display: grid;
+      place-items: center;
+      border: var(--hairline);
+      background-color: var(--surface-container);
+      color: var(--on-surface-variant);
+      flex-shrink: 0;
+      transition: background-color var(--dur-short) var(--ease-out), border-color var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out);
+    }
+    .lock-icon-box.is-locked {
+      background-color: var(--amber-tint);
+      border-color: var(--amber-border);
+      color: var(--warning);
+      transform: scale(1.04);
+    }
+    .lock-icon-box.is-unlocked {
+      background-color: var(--sage-tint);
+      border-color: var(--sage-border);
+      color: var(--tertiary);
+    }
+    .lock-icon-box.is-disabled {
+      background-color: var(--error-tint);
+      border-color: var(--error-border);
+      color: var(--error);
+    }
+
+    .wait-queue-slots {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--space-sm);
+      min-height: 44px;
+    }
+    .queue-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-md);
+      border-radius: var(--rounded);
+      font-family: var(--font-label);
+      font-size: 0.85rem;
+      font-weight: 600;
+      background-color: var(--amber-tint);
+      color: var(--warning);
+      border: 1px solid var(--amber-border);
+    }
+
+    /* Diagnostic Banner */
+    .diagnostic-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      border-radius: var(--rounded);
+      background-color: var(--surface-container-low);
+      border: var(--hairline);
+      border-left: 3px solid var(--primary);
+      font-size: 0.9375rem;
+      color: var(--on-surface);
+      transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+    .diagnostic-banner.is-error {
+      border-left-color: var(--error);
+      background-color: var(--error-tint);
+    }
+    .diagnostic-banner.is-safe {
+      border-left-color: var(--tertiary);
+      background-color: var(--sage-tint);
+    }
+    .diagnostic-banner.is-warn {
+      border-left-color: var(--warning);
+      background-color: var(--amber-tint);
+    }
+
+    /* Thread Lanes */
+    .threads-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .thread-card {
+      background-color: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-md);
+      align-content: space-between;
+      border-top: 3px solid var(--outline);
+      transition: border-color var(--dur-short) var(--ease-out);
+    }
+    .thread-card[data-thread="T1"] { border-top-color: var(--data-1); }
+    .thread-card[data-thread="T2"] { border-top-color: var(--data-2); }
+    .thread-card[data-thread="T3"] { border-top-color: var(--data-3); }
+    .thread-card.is-active-step {
+      box-shadow: 0 0 0 1px var(--primary);
+    }
+
+    .thread-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+    }
+
+    .thread-name {
+      margin: 0;
+      font-family: var(--font-headline);
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+
+    .thread-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: var(--rounded-full);
+      display: inline-block;
+    }
+    .thread-card[data-thread="T1"] .thread-dot { background-color: var(--data-1); }
+    .thread-card[data-thread="T2"] .thread-dot { background-color: var(--data-2); }
+    .thread-card[data-thread="T3"] .thread-dot { background-color: var(--data-3); }
+
+    .reg-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: var(--space-sm) var(--space-md);
+      background-color: var(--surface-container);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+    }
+    .reg-val {
+      font-family: var(--font-label);
+      font-size: 1.25rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--primary);
+    }
+    .reg-val.is-empty {
+      color: var(--on-surface-variant);
+      font-size: 0.9rem;
+    }
+
+    .op-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--space-xs);
+    }
+    .op-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-sm);
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: calc(var(--rounded) - 2px);
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      background-color: var(--surface-container-low);
+      border: 1px solid transparent;
+    }
+    .op-item.is-cs {
+      border-left: 2px solid var(--outline);
+    }
+    .op-item.is-current {
+      background-color: var(--primary-container);
+      color: var(--on-primary-container);
+      border-color: var(--cyan-border);
+      font-weight: 600;
+    }
+    .op-item.is-blocked {
+      background-color: var(--amber-tint);
+      color: var(--warning);
+      border-color: var(--amber-border);
+      font-weight: 600;
+    }
+    .op-item.is-done {
+      opacity: 0.55;
+      color: var(--tertiary);
+    }
+
+    .op-tag {
+      font-size: 0.6875rem;
+      color: var(--on-surface-variant);
+      opacity: 0.85;
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      background-color: var(--background);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+    }
+    th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      letter-spacing: var(--label-tracking);
+      color: var(--on-surface-variant);
+      text-align: left;
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline-strong);
+      background-color: var(--surface-container-low);
+      white-space: nowrap;
+    }
+    td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: var(--hairline);
+      color: var(--on-surface);
+      vertical-align: middle;
+    }
+    tr:last-child td {
+      border-bottom: 0;
+    }
+    .num-cell {
+      text-align: right;
+      font-family: var(--font-label);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Charts & Swimlane */
+    .chart-box {
+      min-height: 220px;
+      width: 100%;
+      background-color: var(--background);
+      border: var(--hairline);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .swimlane-grid {
+      display: grid;
+      gap: var(--space-sm);
+      overflow-x: auto;
+      padding-bottom: var(--space-xs);
+    }
+    .swimlane-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .swimlane-label {
+      width: 48px;
+      flex-shrink: 0;
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 600;
+      color: var(--on-surface-variant);
+    }
+    .swimlane-cells {
+      display: flex;
+      gap: var(--space-xs);
+    }
+    .swim-cell {
+      min-width: 56px;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: calc(var(--rounded) - 2px);
+      font-family: var(--font-label);
+      font-size: 0.72rem;
+      text-align: center;
+      border: var(--hairline);
+      background-color: var(--surface-container);
+      color: var(--on-surface);
+    }
+    .swim-cell.is-empty {
+      background-color: transparent;
+      border-style: dashed;
+      color: var(--secondary);
+    }
+    .swim-cell.is-cs-cell {
+      border-color: var(--cyan-border);
+      background-color: var(--cyan-tint);
+      color: var(--primary);
+    }
+    .swim-cell.is-lost-cell {
+      border-color: var(--error-border);
+      background-color: var(--error-tint);
+      color: var(--error);
+    }
+    .swim-cell.is-blocked-cell {
+      border-color: var(--amber-border);
+      background-color: var(--amber-tint);
+      color: var(--warning);
+    }
+
+    /* Producer-Consumer Buffer Slots */
+    .pc-buffer-slots {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(110px, 100%), 1fr));
+      gap: var(--space-sm);
+    }
+    .pc-slot {
+      background-color: var(--surface-container);
+      border: var(--hairline-strong);
+      border-radius: var(--rounded);
+      padding: var(--space-sm);
+      min-height: 82px;
+      display: grid;
+      gap: var(--space-xs);
+      align-content: space-between;
+      transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out);
+    }
+    .pc-slot.is-filled {
+      background-color: var(--cyan-tint);
+      border-color: var(--cyan-border);
+    }
+    .pc-slot.is-corrupted {
+      background-color: var(--error-tint);
+      border-color: var(--error);
+    }
+    .pc-slot-pointers {
+      display: flex;
+      gap: var(--space-xs);
+      min-height: 20px;
+    }
+    .ptr-badge {
+      font-family: var(--font-label);
+      font-size: 0.6875rem;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .ptr-in {
+      background-color: var(--sage-tint);
+      color: var(--tertiary);
+      border: 1px solid var(--sage-border);
+    }
+    .ptr-out {
+      background-color: var(--amber-tint);
+      color: var(--warning);
+      border: 1px solid var(--amber-border);
+    }
+
+    .pc-log-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: 0.8125rem;
+    }
+    .pc-log-list li {
+      padding: var(--space-xs) var(--space-sm);
+      background-color: var(--surface-container-low);
+      border-radius: calc(var(--rounded) - 2px);
+      border-left: 2px solid var(--outline);
+    }
+    .pc-log-list li.is-err {
+      border-left-color: var(--error);
+      color: var(--error);
+    }
+    .pc-log-list li.is-ok {
+      border-left-color: var(--tertiary);
+      color: var(--tertiary);
+    }
+
+    .inline-note {
+      font-size: 0.8125rem;
+      color: var(--on-surface-variant);
+      margin: 0;
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+      }
+      .accordion-trigger {
+        padding: var(--space-md);
+      }
+      .accordion-body {
+        padding: var(--space-md);
+      }
+      .accordion-summary-chip {
+        display: none;
+      }
+      .action-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+    <!-- Topbar -->
+    <nav class="console-topbar" aria-label="頁面導覽">
+      <a href="../index.html" class="back-link">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M19 12H5"></path>
+          <path d="M12 19l-7-7 7-7"></path>
+        </svg>
+        <span>返回首頁</span>
+      </a>
+      <span class="route-breadcrumb">OS LAB / TASK 2 · PROCESS SYNCHRONIZATION</span>
+    </nav>
+
+    <!-- Page Header -->
+    <header class="page-header">
+      <h1 class="page-title">程序同步模擬器 — Process Synchronization</h1>
+      <p class="page-subtitle">
+        手動或自動交錯執行各 Thread 的 <code>LOAD</code>、<code>ADD</code> 與 <code>STORE</code> 微指令，觀察無鎖狀態下的競態條件（Race Condition）與 Lost Update 異常，並切換至 Mutex 互斥鎖驗證臨界區段（Critical Section）與等待佇列保護機制。
+      </p>
+    </header>
+
+    <!-- Collapsible Accordion Stack -->
+    <div class="accordion-stack">
+
+      <!-- Panel 1: Parameters & Execution Controls (DEFAULT OPEN) -->
+      <section class="accordion-panel" id="panel-controls" data-open="true">
+        <button type="button" class="accordion-trigger" id="trigger-controls" aria-expanded="true" aria-controls="body-controls" onclick="toggleAccordion('controls')">
+          <div class="accordion-title-group">
+            <span class="accordion-index">01</span>
+            <h2 class="accordion-heading">參數設定與排程控制</h2>
+          </div>
+          <div class="accordion-meta-group">
+            <span class="accordion-summary-chip" id="summary-controls">無鎖模式 · 2 Threads · 初值 0</span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="body-controls">
+          <div class="controls-grid">
+            <div class="field-group">
+              <span class="field-label">同步機制（Sync Mode）</span>
+              <div class="segmented-group" role="group" aria-label="同步機制切換">
+                <button type="button" class="seg-btn" id="btn-mode-nolock" aria-pressed="true" onclick="setSyncMode('nolock')">無鎖模式</button>
+                <button type="button" class="seg-btn" id="btn-mode-mutex" aria-pressed="false" onclick="setSyncMode('mutex')">Mutex 鎖</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="select-threads">執行緒數量（Threads）</label>
+              <select class="select-control" id="select-threads" onchange="onParamChange()">
+                <option value="2" selected>2 Threads (T1, T2)</option>
+                <option value="3">3 Threads (T1, T2, T3)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-init-counter">初始 counter 值</label>
+              <input class="input-control" type="number" id="input-init-counter" value="0" min="-100" max="1000" step="1" onchange="onParamChange()">
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="input-delta">單次遞增步長（Δ）</label>
+              <input class="input-control" type="number" id="input-delta" value="1" min="1" max="10" step="1" onchange="onParamChange()">
+            </div>
+
+            <div class="field-group">
+              <div class="slider-wrap">
+                <div class="slider-header">
+                  <label class="field-label" for="slider-speed">自動播放間隔</label>
+                  <span class="slider-val" id="speed-display">650 ms</span>
+                </div>
+                <input type="range" id="slider-speed" min="250" max="1400" step="50" value="650" oninput="onSpeedSliderInput(this.value)">
+              </div>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <div class="btn-group">
+              <button type="button" class="btn btn-warn" onclick="runPresetScenario('lost_update')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
+                  <line x1="12" y1="9" x2="12" y2="13"></line>
+                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                </svg>
+                <span>一鍵重現 Lost Update (0 → 1)</span>
+              </button>
+              <button type="button" class="btn btn-safe" onclick="runPresetScenario('mutex_safe')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span>一鍵驗證 Mutex 安全 (0 → 2)</span>
+              </button>
+            </div>
+
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary" id="btn-auto-play" onclick="toggleAutoPlay()">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span id="auto-play-label">自動交錯執行</span>
+              </button>
+              <button type="button" class="btn" id="btn-step-random" onclick="stepNextAuto()">隨機單步</button>
+              <button type="button" class="btn" onclick="resetSimulation(true)">↺ 重置模擬</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 2: Shared Memory & Mutex Stage (DEFAULT OPEN) -->
+      <section class="accordion-panel" id="panel-stage" data-open="true">
+        <button type="button" class="accordion-trigger" id="trigger-stage" aria-expanded="true" aria-controls="body-stage" onclick="toggleAccordion('stage')">
+          <div class="accordion-title-group">
+            <span class="accordion-index">02</span>
+            <h2 class="accordion-heading">共享記憶體與互斥鎖狀態舞台</h2>
+          </div>
+          <div class="accordion-meta-group">
+            <span class="accordion-summary-chip" id="summary-stage">counter = 0 · 系統就緒</span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="body-stage">
+          <!-- Top 3 Kernel Cards -->
+          <div class="stage-metrics">
+            <!-- Shared Memory Card -->
+            <div class="metric-card" id="card-shared-counter">
+              <div class="data-label">
+                <span>SHARED MEMORY · counter</span>
+                <span class="status-chip" id="badge-counter-status">就緒</span>
+              </div>
+              <div class="metric-hero">
+                <span class="metric-value" id="display-counter">0</span>
+                <span class="inline-note" id="display-write-ver">write_seq #0</span>
+              </div>
+              <div class="metric-subrow">
+                <span>期望最終值：<strong id="display-expected">2</strong></span>
+                <span>遺失更新：<strong id="display-lost-count">0</strong></span>
+              </div>
+            </div>
+
+            <!-- Mutex Lock Holder Card -->
+            <div class="metric-card" id="card-mutex-state">
+              <div class="data-label">
+                <span>MUTEX LOCK STATE</span>
+                <span class="status-chip" id="badge-mutex-mode">未啟用</span>
+              </div>
+              <div class="mutex-visual-row">
+                <div class="lock-icon-box is-disabled" id="mutex-icon-box">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" id="mutex-svg">
+                    <circle cx="12" cy="12" r="10"></circle>
+                    <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+                  </svg>
+                </div>
+                <div>
+                  <div style="font-weight: 600;" id="display-mutex-owner">無互斥保護（No Lock）</div>
+                  <div class="inline-note" id="display-mutex-desc">多個 Thread 可同時進入 Critical Section</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Wait Queue Card -->
+            <div class="metric-card" id="card-wait-queue">
+              <div class="data-label">
+                <span>WAITING QUEUE（等待佇列）</span>
+                <span class="status-chip" id="badge-queue-len">0 waiting</span>
+              </div>
+              <div class="wait-queue-slots" id="display-wait-queue">
+                <span class="inline-note">佇列淨空 — 無阻塞執行緒</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kernel Diagnostic Banner -->
+          <div class="diagnostic-banner" id="diagnostic-banner" role="status" aria-live="polite">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0; margin-top: 2px;">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="12" y1="16" x2="12" y2="12"></line>
+              <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <div id="diagnostic-text">系統就緒：請點擊下方任一 Thread 的「執行下一步」按鈕手動交錯排程，或於上方執行「一鍵重現 Lost Update」。</div>
+          </div>
+
+          <!-- Thread Execution Lanes -->
+          <div class="threads-grid" id="threads-container"></div>
+        </div>
+      </section>
+
+      <!-- Panel 3: Benchmark & Experiment Records (DEFAULT COLLAPSED) -->
+      <section class="accordion-panel" id="panel-benchmarks" data-open="false">
+        <button type="button" class="accordion-trigger" id="trigger-benchmarks" aria-expanded="false" aria-controls="body-benchmarks" onclick="toggleAccordion('benchmarks')">
+          <div class="accordion-title-group">
+            <span class="accordion-index">03</span>
+            <h2 class="accordion-heading">實測結果對照紀錄</h2>
+          </div>
+          <div class="accordion-meta-group">
+            <span class="accordion-summary-chip" id="summary-benchmarks">2 筆對照紀錄</span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="body-benchmarks" hidden>
+          <div class="action-bar" style="padding-top: 0; border-top: 0;">
+            <p class="inline-note">每次模擬全部 Thread 執行完畢後會自動寫入紀錄，亦可手動紀錄當前結果並匯出 CSV。</p>
+            <div class="btn-group">
+              <button type="button" class="btn btn-primary" onclick="recordCurrentRunManual()">＋ 紀錄目前結果</button>
+              <button type="button" class="btn" onclick="exportBenchmarksCsv()">匯出 CSV</button>
+              <button type="button" class="btn btn-danger" id="btn-clear-benchmarks" onclick="clearUserBenchmarks(this)">清除自訂紀錄</button>
+            </div>
+          </div>
+
+          <!-- Visual Comparison SVG -->
+          <div class="chart-box" id="benchmark-chart-container">
+            <div class="data-label">
+              <span>期望值 (EXPECTED) VS 實際值 (ACTUAL) 對照圖</span>
+              <span>青色 = 期望基準 · 綠色 = 同步正確 · 紅色 = LOST UPDATE</span>
+            </div>
+            <svg id="benchmark-svg" width="100%" height="170" role="img" aria-label="實測結果期望值與實際值長條圖"></svg>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>實驗情境</th>
+                  <th>同步模式</th>
+                  <th class="num-cell">Threads</th>
+                  <th class="num-cell">初值</th>
+                  <th class="num-cell">期望值</th>
+                  <th class="num-cell">實際值</th>
+                  <th class="num-cell">遺失更新</th>
+                  <th>驗證結果</th>
+                </tr>
+              </thead>
+              <tbody id="benchmarks-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 4: Micro-Instruction Execution Trace (DEFAULT COLLAPSED) -->
+      <section class="accordion-panel" id="panel-trace" data-open="false">
+        <button type="button" class="accordion-trigger" id="trigger-trace" aria-expanded="false" aria-controls="body-trace" onclick="toggleAccordion('trace')">
+          <div class="accordion-title-group">
+            <span class="accordion-index">04</span>
+            <h2 class="accordion-heading">微指令執行軌跡（Execution Trace）</h2>
+          </div>
+          <div class="accordion-meta-group">
+            <span class="accordion-summary-chip" id="summary-trace">0 步指令</span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="body-trace" hidden>
+          <div class="well">
+            <div class="data-label" style="margin-bottom: var(--space-sm);">
+              <span>多執行緒交錯時間軸（SWIMLANE TIMELINE）</span>
+              <span>標示 Critical Section 交錯與 Mutex 阻塞</span>
+            </div>
+            <div class="swimlane-grid" id="swimlane-container">
+              <p class="inline-note">尚未執行微指令。開始執行後，此處將顯示各 Thread 在每個 Tick 的交錯序列。</p>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th class="num-cell">Tick</th>
+                  <th>Thread</th>
+                  <th>微指令</th>
+                  <th class="num-cell">執行前 counter</th>
+                  <th class="num-cell">Thread reg</th>
+                  <th class="num-cell">執行後 counter</th>
+                  <th>Mutex / 佇列</th>
+                  <th>事件說明</th>
+                </tr>
+              </thead>
+              <tbody id="trace-tbody">
+                <tr>
+                  <td colspan="8" style="text-align: center; color: var(--on-surface-variant);">尚無執行紀錄 — 請先於舞台執行微指令</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel 5: Producer-Consumer Bounded Buffer (DEFAULT COLLAPSED) -->
+      <section class="accordion-panel" id="panel-pc" data-open="false">
+        <button type="button" class="accordion-trigger" id="trigger-pc" aria-expanded="false" aria-controls="body-pc" onclick="toggleAccordion('pc')">
+          <div class="accordion-title-group">
+            <span class="accordion-index">05</span>
+            <h2 class="accordion-heading">延伸實驗：Producer–Consumer 有界緩衝區</h2>
+          </div>
+          <div class="accordion-meta-group">
+            <span class="accordion-summary-chip is-safe" id="summary-pc">Mutex + Semaphore · Buffer 0/4</span>
+            <svg class="accordion-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </div>
+        </button>
+        <div class="accordion-body" id="body-pc" hidden>
+          <p class="inline-note">
+            模擬生產者（Producer）與消費者（Consumer）共用固定容量環狀緩衝區（Bounded Buffer）。啟用 <code>Mutex + Semaphore (empty, full)</code> 可於緩衝區滿或空時自動阻塞等待；切換至 <code>無鎖競態</code> 則會發生 Buffer Overflow（覆寫未讀資料）或 Underflow（讀取空槽位）。
+          </p>
+
+          <div class="controls-grid">
+            <div class="field-group">
+              <span class="field-label">緩衝區同步模式</span>
+              <div class="segmented-group" role="group" aria-label="Producer-Consumer 同步模式">
+                <button type="button" class="seg-btn" id="pc-mode-safe" aria-pressed="true" onclick="setPcMode('safe')">Mutex + Semaphore</button>
+                <button type="button" class="seg-btn" id="pc-mode-unsafe" aria-pressed="false" onclick="setPcMode('unsafe')">無鎖競態</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="pc-capacity-select">緩衝區容量（N）</label>
+              <select class="select-control" id="pc-capacity-select" onchange="setPcCapacity(this.value)">
+                <option value="3">3 Slots</option>
+                <option value="4" selected>4 Slots</option>
+                <option value="5">5 Slots</option>
+                <option value="6">6 Slots</option>
+              </select>
+            </div>
+
+            <div class="field-group" style="grid-column: span 2;">
+              <span class="field-label">生產 / 消費操作</span>
+              <div class="btn-group">
+                <button type="button" class="btn btn-safe" onclick="pcProduce()">＋ Producer 生產</button>
+                <button type="button" class="btn btn-warn" onclick="pcConsume()">－ Consumer 消費</button>
+                <button type="button" class="btn btn-primary" onclick="pcRunBurst()">自動併發測試 (10 步)</button>
+                <button type="button" class="btn" onclick="pcReset()">↺ 重置緩衝區</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Semaphore Counters -->
+          <div class="stage-metrics">
+            <div class="metric-card">
+              <div class="data-label"><span>SEMAPHORE · empty（可寫空位）</span></div>
+              <div class="metric-value" id="pc-sem-empty">4</div>
+              <div class="inline-note">Producer 寫入前須執行 <code>wait(empty)</code></div>
+            </div>
+            <div class="metric-card">
+              <div class="data-label"><span>SEMAPHORE · full（已填項目）</span></div>
+              <div class="metric-value" id="pc-sem-full">0</div>
+              <div class="inline-note">Consumer 讀取前須執行 <code>wait(full)</code></div>
+            </div>
+            <div class="metric-card">
+              <div class="data-label">
+                <span>BUFFER 狀態與異常計數</span>
+                <span class="status-chip safe" id="pc-status-badge">正常</span>
+              </div>
+              <div class="metric-subrow" style="font-size: 0.95rem;">
+                <span>已用：<strong id="pc-count-val">0</strong> / <strong id="pc-cap-val">4</strong></span>
+                <span>Overflow / Underflow：<strong id="pc-anomaly-val">0</strong></span>
+              </div>
+              <div class="metric-subrow">
+                <span>Producer：<strong id="pc-prod-state">IDLE</strong></span>
+                <span>Consumer：<strong id="pc-cons-state">IDLE</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Circular Buffer Slots -->
+          <div class="well">
+            <div class="data-label" style="margin-bottom: var(--space-sm);">
+              <span>RING BUFFER SLOTS（環狀緩衝區槽位）</span>
+              <span>IN = 寫入游標 · OUT = 讀取游標</span>
+            </div>
+            <div class="pc-buffer-slots" id="pc-slots-grid"></div>
+          </div>
+
+          <!-- Event Log -->
+          <div class="well">
+            <div class="data-label" style="margin-bottom: var(--space-sm);">
+              <span>PRODUCER–CONSUMER 近期事件紀錄</span>
+            </div>
+            <ul class="pc-log-list" id="pc-log-list"></ul>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <api-shim></api-shim>
+
+  <script>
+    // ==============================
+    // State Model & Defaults
+    // ==============================
+    const THREAD_IDS = ['T1', 'T2', 'T3'];
+
+    const DEFAULT_BENCHMARKS = [
+      {
+        id: 'ref-1',
+        name: '基準測試 #1：無鎖交錯重現 Lost Update',
+        mode: 'nolock',
+        threadCount: 2,
+        initCounter: 0,
+        expected: 2,
+        actual: 1,
+        lostUpdates: 1,
+        isReference: true
+      },
+      {
+        id: 'ref-2',
+        name: '基準測試 #2：Mutex 互斥鎖保護驗證',
+        mode: 'mutex',
+        threadCount: 2,
+        initCounter: 0,
+        expected: 2,
+        actual: 2,
+        lostUpdates: 0,
+        isReference: true
+      }
+    ];
+
+    let appState = {
+      mode: 'nolock', // 'nolock' | 'mutex'
+      threadCount: 2,
+      initCounter: 0,
+      delta: 1,
+      speedMs: 650,
+      counter: 0,
+      writeVersion: 0,
+      mutexOwner: null,
+      waitQueue: [],
+      tick: 0,
+      lostUpdates: 0,
+      lastTouchedThread: null,
+      runRecorded: false,
+      diagnostic: {
+        tone: 'info', // 'info' | 'safe' | 'warn' | 'error'
+        text: `系統就緒：請點擊下方任一 Thread 的「執行下一步」按鈕手動交錯排程，或於上方執行「一鍵重現 Lost Update」。`
+      },
+      threads: [],
+      trace: [],
+      benchmarks: DEFAULT_BENCHMARKS.map(b => ({ ...b })),
+      accordions: {
+        controls: true,
+        stage: true,
+        benchmarks: false,
+        trace: false,
+        pc: false
+      },
+      pc: {
+        mode: 'safe', // 'safe' | 'unsafe'
+        capacity: 4,
+        buffer: [],
+        inIdx: 0,
+        outIdx: 0,
+        count: 0,
+        nextItemId: 101,
+        anomalyCount: 0,
+        producerState: 'IDLE',
+        consumerState: 'IDLE',
+        logs: [{ text: `有界緩衝區已就緒（容量 N = 4，啟用 Mutex + Semaphore 保護）。`, type: 'ok' }]
+      }
+    };
+
+    let autoPlayTimer = null;
+    let presetQueue = null;
+    let pcBurstTimer = null;
+
+    function buildOpsForMode(mode) {
+      if (mode === 'mutex') {
+        return ['LOCK', 'LOAD', 'ADD', 'STORE', 'UNLOCK'];
+      }
+      return ['LOAD', 'ADD', 'STORE'];
+    }
+
+    function createFreshThreads(count, mode) {
+      const ops = buildOpsForMode(mode);
+      const list = [];
+      for (let i = 0; i < count; i++) {
+        list.push({
+          id: THREAD_IDS[i],
+          pc: 0,
+          reg: null,
+          loadedVersion: null,
+          status: 'READY', // 'READY' | 'RUNNING' | 'BLOCKED' | 'DONE'
+          ops: ops.slice()
+        });
+      }
+      return list;
+    }
+
+    function initFreshPcBuffer(capacity) {
+      const buf = [];
+      for (let i = 0; i < capacity; i++) {
+        buf.push({ item: null, corrupted: false });
+      }
+      return buf;
+    }
+
+    // ==============================
+    // Persistence Helpers
+    // ==============================
+    async function saveAppState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== 'function') return;
+      try {
+        await window.notebookAppApi.setAppState(appState);
+      } catch (err) {
+        // Ignore persistence errors silently in non-hosted preview
+      }
+    }
+
+    function mergeRestoredState(saved) {
+      if (!saved || typeof saved !== 'object') return;
+      if (saved.mode === 'nolock' || saved.mode === 'mutex') appState.mode = saved.mode;
+      if (saved.threadCount === 2 || saved.threadCount === 3) appState.threadCount = saved.threadCount;
+      if (Number.isInteger(saved.initCounter)) appState.initCounter = saved.initCounter;
+      if (Number.isInteger(saved.delta) && saved.delta >= 1) appState.delta = saved.delta;
+      if (Number.isInteger(saved.speedMs)) appState.speedMs = saved.speedMs;
+      if (Number.isInteger(saved.counter)) appState.counter = saved.counter;
+      if (Number.isInteger(saved.writeVersion)) appState.writeVersion = saved.writeVersion;
+      if (saved.mutexOwner === null || typeof saved.mutexOwner === 'string') appState.mutexOwner = saved.mutexOwner;
+      if (Array.isArray(saved.waitQueue)) appState.waitQueue = saved.waitQueue;
+      if (Number.isInteger(saved.tick)) appState.tick = saved.tick;
+      if (Number.isInteger(saved.lostUpdates)) appState.lostUpdates = saved.lostUpdates;
+      if (typeof saved.runRecorded === 'boolean') appState.runRecorded = saved.runRecorded;
+      if (saved.diagnostic && typeof saved.diagnostic.text === 'string') appState.diagnostic = saved.diagnostic;
+      if (Array.isArray(saved.threads) && saved.threads.length >= 2) appState.threads = saved.threads;
+      if (Array.isArray(saved.trace)) appState.trace = saved.trace;
+      if (Array.isArray(saved.benchmarks) && saved.benchmarks.length > 0) appState.benchmarks = saved.benchmarks;
+      if (saved.accordions && typeof saved.accordions === 'object') {
+        appState.accordions = { ...appState.accordions, ...saved.accordions };
+      }
+      if (saved.pc && typeof saved.pc === 'object') {
+        appState.pc = { ...appState.pc, ...saved.pc };
+      }
+    }
+
+    // ==============================
+    // Accordion Controller
+    // ==============================
+    function toggleAccordion(key) {
+      const next = !appState.accordions[key];
+      appState.accordions[key] = next;
+      applyAccordionDom(key, next);
+      saveAppState();
+    }
+
+    function applyAccordionDom(key, isOpen) {
+      const panel = document.getElementById(`panel-${key}`);
+      const trigger = document.getElementById(`trigger-${key}`);
+      const body = document.getElementById(`body-${key}`);
+      if (!panel || !trigger || !body) return;
+      panel.setAttribute('data-open', isOpen ? 'true' : 'false');
+      trigger.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      body.hidden = !isOpen;
+    }
+
+    // ==============================
+    // Controls & Parameter Handlers
+    // ==============================
+    function stopAutoPlay() {
+      if (autoPlayTimer !== null) {
+        clearTimeout(autoPlayTimer);
+        autoPlayTimer = null;
+      }
+      presetQueue = null;
+      const label = document.getElementById('auto-play-label');
+      if (label) label.textContent = `自動交錯執行`;
+    }
+
+    function setSyncMode(mode) {
+      stopAutoPlay();
+      appState.mode = mode;
+      resetSimulation(false);
+      appState.diagnostic = {
+        tone: mode === 'mutex' ? 'safe' : 'warn',
+        text: mode === 'mutex'
+          ? `已切換至 Mutex 互斥鎖模式：每個 Thread 進入 Critical Section 前必須先執行 LOCK，避免交錯寫入覆蓋。`
+          : `已切換至無鎖模式（No Lock）：Thread 可任意交錯執行 LOAD／ADD／STORE，可能產生 Lost Update。`
+      };
+      renderAll();
+      saveAppState();
+    }
+
+    function onParamChange() {
+      stopAutoPlay();
+      const threadsEl = document.getElementById('select-threads');
+      const initEl = document.getElementById('input-init-counter');
+      const deltaEl = document.getElementById('input-delta');
+
+      const tCount = threadsEl ? parseInt(threadsEl.value, 10) : 2;
+      let initVal = initEl ? parseInt(initEl.value, 10) : 0;
+      let deltaVal = deltaEl ? parseInt(deltaEl.value, 10) : 1;
+
+      if (Number.isNaN(initVal)) initVal = 0;
+      if (initVal < -100) initVal = -100;
+      if (initVal > 1000) initVal = 1000;
+      if (Number.isNaN(deltaVal) || deltaVal < 1) deltaVal = 1;
+      if (deltaVal > 10) deltaVal = 10;
+
+      if (initEl) initEl.value = String(initVal);
+      if (deltaEl) deltaEl.value = String(deltaVal);
+
+      appState.threadCount = (tCount === 3) ? 3 : 2;
+      appState.initCounter = initVal;
+      appState.delta = deltaVal;
+
+      resetSimulation(false);
+      renderAll();
+      saveAppState();
+    }
+
+    function onSpeedSliderInput(val) {
+      const parsed = parseInt(val, 10);
+      appState.speedMs = Number.isNaN(parsed) ? 650 : parsed;
+      const disp = document.getElementById('speed-display');
+      if (disp) disp.textContent = `${appState.speedMs} ms`;
+      saveAppState();
+    }
+
+    function resetSimulation(shouldRender) {
+      stopAutoPlay();
+      appState.counter = appState.initCounter;
+      appState.writeVersion = 0;
+      appState.mutexOwner = null;
+      appState.waitQueue = [];
+      appState.tick = 0;
+      appState.lostUpdates = 0;
+      appState.lastTouchedThread = null;
+      appState.runRecorded = false;
+      appState.threads = createFreshThreads(appState.threadCount, appState.mode);
+      appState.trace = [];
+      appState.diagnostic = {
+        tone: 'info',
+        text: `系統已重置（counter = ${appState.initCounter}，${appState.mode === 'mutex' ? 'Mutex 保護啟用' : '無鎖模式'}）。請點擊任一 Thread 的「執行下一步」開始模擬。`
+      };
+      if (shouldRender) {
+        renderAll();
+        saveAppState();
+      }
+    }
+
+    // ==============================
+    // Core Micro-Instruction Engine
+    // ==============================
+    function stepThread(threadId) {
+      const thread = appState.threads.find(t => t.id === threadId);
+      if (!thread || thread.status === 'DONE' || thread.status === 'BLOCKED') return false;
+
+      const op = thread.ops[thread.pc];
+      const beforeCounter = appState.counter;
+      appState.tick += 1;
+      appState.lastTouchedThread = threadId;
+
+      let note = '';
+      let isLostEvent = false;
+      let isBlockedEvent = false;
+      let isCsEvent = (op === 'LOAD' || op === 'ADD' || op === 'STORE');
+
+      if (op === 'LOCK') {
+        if (appState.mutexOwner === null) {
+          appState.mutexOwner = thread.id;
+          thread.status = 'RUNNING';
+          thread.pc += 1;
+          note = `${thread.id} 成功取得 Mutex 鎖，準備進入臨界區段。`;
+          appState.diagnostic = { tone: 'info', text: note };
+        } else {
+          thread.status = 'BLOCKED';
+          if (!appState.waitQueue.includes(thread.id)) {
+            appState.waitQueue.push(thread.id);
+          }
+          isBlockedEvent = true;
+          note = `${thread.id} 嘗試取得 Mutex 失敗（持有者：${appState.mutexOwner}），進入 BLOCKED 並排入等待佇列。`;
+          appState.diagnostic = { tone: 'warn', text: note };
+        }
+      } else if (op === 'LOAD') {
+        thread.status = 'RUNNING';
+        thread.reg = appState.counter;
+        thread.loadedVersion = appState.writeVersion;
+        thread.pc += 1;
+        note = `${thread.id} 執行 LOAD，將共享變數 counter (${appState.counter}) 載入私有暫存器 reg = ${thread.reg}。`;
+        appState.diagnostic = { tone: 'info', text: note };
+      } else if (op === 'ADD') {
+        thread.status = 'RUNNING';
+        const prevReg = thread.reg;
+        thread.reg = prevReg + appState.delta;
+        thread.pc += 1;
+        note = `${thread.id} 執行 ADD，私有暫存器 reg 由 ${prevReg} 遞增為 ${thread.reg}（尚未寫回記憶體）。`;
+        appState.diagnostic = { tone: 'info', text: note };
+      } else if (op === 'STORE') {
+        const stale = thread.loadedVersion !== appState.writeVersion;
+        appState.counter = thread.reg;
+        appState.writeVersion += 1;
+        thread.pc += 1;
+
+        if (stale) {
+          appState.lostUpdates += 1;
+          isLostEvent = true;
+          note = `競態異常（Lost Update）！${thread.id} 寫回過時暫存值 ${thread.reg}，覆蓋了先前已提交的更新！`;
+          appState.diagnostic = { tone: 'error', text: note };
+          pulseCounterCard('flash-error');
+        } else {
+          note = `${thread.id} 執行 STORE，成功將 reg (${thread.reg}) 寫回共享記憶體 counter。`;
+          appState.diagnostic = { tone: 'info', text: note };
+          pulseCounterCard('flash-write');
+        }
+
+        if (thread.pc >= thread.ops.length) {
+          thread.status = 'DONE';
+        }
+      } else if (op === 'UNLOCK') {
+        thread.pc += 1;
+        thread.status = 'DONE';
+        appState.mutexOwner = null;
+        if (appState.waitQueue.length > 0) {
+          const nextId = appState.waitQueue.shift();
+          const nextThread = appState.threads.find(t => t.id === nextId);
+          if (nextThread) {
+            appState.mutexOwner = nextThread.id;
+            nextThread.status = 'RUNNING';
+            nextThread.pc += 1; // Advance past LOCK since lock is now granted
+            note = `${thread.id} 釋放 Mutex 並完成任務；核心自 Wait Queue 喚醒 ${nextThread.id} 並移交鎖控制權。`;
+          } else {
+            note = `${thread.id} 釋放 Mutex 並完成任務。`;
+          }
+        } else {
+          note = `${thread.id} 釋放 Mutex 並完成任務，目前鎖為空閒狀態。`;
+        }
+        appState.diagnostic = { tone: 'safe', text: note };
+      }
+
+      const mutexSnapshot = appState.mode === 'mutex'
+        ? (appState.mutexOwner ? `持有:${appState.mutexOwner}${appState.waitQueue.length ? ` | 佇列:[${appState.waitQueue.join(',')}]` : ''}` : 'UNLOCKED')
+        : '無鎖';
+
+      appState.trace.push({
+        tick: appState.tick,
+        threadId: thread.id,
+        op,
+        beforeCounter,
+        regValue: thread.reg,
+        afterCounter: appState.counter,
+        mutexSnapshot,
+        note,
+        isLostEvent,
+        isBlockedEvent,
+        isCsEvent
+      });
+
+      checkCompletionAndAutoRecord();
+      renderAll();
+      saveAppState();
+      return true;
+    }
+
+    function pulseCounterCard(className) {
+      const card = document.getElementById('card-shared-counter');
+      if (!card) return;
+      card.classList.remove('flash-write', 'flash-error');
+      void card.offsetWidth;
+      card.classList.add(className);
+      setTimeout(() => {
+        card.classList.remove(className);
+      }, 450);
+    }
+
+    function allThreadsDone() {
+      return appState.threads.length > 0 && appState.threads.every(t => t.status === 'DONE');
+    }
+
+    function getExpectedFinalCounter() {
+      return appState.initCounter + (appState.threadCount * appState.delta);
+    }
+
+    function checkCompletionAndAutoRecord() {
+      if (!allThreadsDone()) return;
+      stopAutoPlay();
+
+      const expected = getExpectedFinalCounter();
+      const hasLost = appState.counter !== expected || appState.lostUpdates > 0;
+      if (hasLost) {
+        appState.diagnostic = {
+          tone: 'error',
+          text: `模擬結束 — 偵測到 Lost Update！期望 counter = ${expected}，實際僅為 ${appState.counter}（遺失 ${appState.lostUpdates} 次更新）。請嘗試切換至 Mutex 模式驗證保護效果。`
+        };
+      } else {
+        appState.diagnostic = {
+          tone: 'safe',
+          text: `模擬完成 — 同步驗證正確！最終 counter = ${appState.counter}，完全符合期望值 ${expected}（0 次遺失更新）。`
+        };
+      }
+
+      if (!appState.runRecorded) {
+        appState.runRecorded = true;
+        appendBenchmarkRecord(`實測 #${appState.benchmarks.length + 1}`);
+      }
+    }
+
+    // ==============================
+    // Presets & Auto-Play Scheduler
+    // ==============================
+    function runPresetScenario(kind) {
+      stopAutoPlay();
+      if (kind === 'lost_update') {
+        appState.mode = 'nolock';
+        appState.threadCount = 2;
+        appState.initCounter = 0;
+        appState.delta = 1;
+        syncParamInputsFromState();
+        resetSimulation(false);
+        presetQueue = ['T1', 'T2', 'T1', 'T2', 'T1', 'T2'];
+        appState.diagnostic = {
+          tone: 'warn',
+          text: `正在自動演示 Lost Update：T1 與 T2 將在無鎖狀態下交錯執行 LOAD → ADD → STORE（初值 0，預期結果將遺失更新為 1）。`
+        };
+      } else if (kind === 'mutex_safe') {
+        appState.mode = 'mutex';
+        appState.threadCount = 2;
+        appState.initCounter = 0;
+        appState.delta = 1;
+        syncParamInputsFromState();
+        resetSimulation(false);
+        presetQueue = ['T1', 'T2', 'T1', 'T1', 'T1', 'T1', 'T2', 'T2', 'T2', 'T2'];
+        appState.diagnostic = {
+          tone: 'safe',
+          text: `正在自動演示 Mutex 互斥保護：T1 取得鎖後，T2 嘗試進入將被阻塞至 Wait Queue，待 T1 釋放後才安全完成（結果為 2）。`
+        };
+      }
+      renderAll();
+      startAutoPlayLoop();
+    }
+
+    function syncParamInputsFromState() {
+      const threadsEl = document.getElementById('select-threads');
+      const initEl = document.getElementById('input-init-counter');
+      const deltaEl = document.getElementById('input-delta');
+      if (threadsEl) threadsEl.value = String(appState.threadCount);
+      if (initEl) initEl.value = String(appState.initCounter);
+      if (deltaEl) deltaEl.value = String(appState.delta);
+    }
+
+    function toggleAutoPlay() {
+      if (autoPlayTimer !== null) {
+        stopAutoPlay();
+        return;
+      }
+      if (allThreadsDone()) {
+        resetSimulation(true);
+      }
+      presetQueue = null;
+      startAutoPlayLoop();
+    }
+
+    function startAutoPlayLoop() {
+      const label = document.getElementById('auto-play-label');
+      if (label) label.textContent = `暫停執行`;
+
+      function tick() {
+        if (allThreadsDone()) {
+          stopAutoPlay();
+          return;
+        }
+        let nextThreadId = null;
+        if (presetQueue && presetQueue.length > 0) {
+          nextThreadId = presetQueue.shift();
+        } else {
+          const runnable = appState.threads.filter(t => t.status === 'READY' || t.status === 'RUNNING');
+          if (runnable.length > 0) {
+            const picked = runnable[Math.floor(Math.random() * runnable.length)];
+            nextThreadId = picked.id;
+          }
+        }
+        if (nextThreadId) {
+          stepThread(nextThreadId);
+        }
+        if (!allThreadsDone()) {
+          autoPlayTimer = setTimeout(tick, appState.speedMs);
+        } else {
+          stopAutoPlay();
+        }
+      }
+
+      autoPlayTimer = setTimeout(tick, Math.min(280, appState.speedMs));
+    }
+
+    function stepNextAuto() {
+      stopAutoPlay();
+      if (allThreadsDone()) {
+        resetSimulation(true);
+        return;
+      }
+      const runnable = appState.threads.filter(t => t.status === 'READY' || t.status === 'RUNNING');
+      if (runnable.length === 0) return;
+      const picked = runnable[Math.floor(Math.random() * runnable.length)];
+      stepThread(picked.id);
+    }
+
+    // ==============================
+    // Benchmarks & CSV Export
+    // ==============================
+    function appendBenchmarkRecord(namePrefix) {
+      const expected = getExpectedFinalCounter();
+      const modeLabel = appState.mode === 'mutex' ? 'Mutex 保護' : '無鎖交錯';
+      const verdict = (appState.counter === expected && appState.lostUpdates === 0) ? '安全' : 'Lost Update';
+      appState.benchmarks.push({
+        id: `run-${Date.now()}`,
+        name: `${namePrefix}：${modeLabel}（${verdict}）`,
+        mode: appState.mode,
+        threadCount: appState.threadCount,
+        initCounter: appState.initCounter,
+        expected,
+        actual: appState.counter,
+        lostUpdates: appState.lostUpdates,
+        isReference: false
+      });
+    }
+
+    function recordCurrentRunManual() {
+      appendBenchmarkRecord(`手動紀錄 #${appState.benchmarks.length + 1}`);
+      if (!appState.accordions.benchmarks) {
+        appState.accordions.benchmarks = true;
+        applyAccordionDom('benchmarks', true);
+      }
+      renderBenchmarks();
+      saveAppState();
+    }
+
+    function clearUserBenchmarks(btn) {
+      if (btn && btn.dataset.armed !== 'true') {
+        btn.dataset.armed = 'true';
+        btn.textContent = `再次點擊確認清除`;
+        setTimeout(() => {
+          if (btn.dataset.armed === 'true') {
+            btn.dataset.armed = 'false';
+            btn.textContent = `清除自訂紀錄`;
+          }
+        }, 3000);
+        return;
+      }
+      if (btn) {
+        btn.dataset.armed = 'false';
+        btn.textContent = `清除自訂紀錄`;
+      }
+      appState.benchmarks = DEFAULT_BENCHMARKS.map(b => ({ ...b }));
+      renderBenchmarks();
+      saveAppState();
+    }
+
+    function exportBenchmarksCsv() {
+      const headers = ['情境名稱', '同步模式', 'Threads', '初值', '期望值', '實際值', '遺失更新', '狀態'];
+      const rows = appState.benchmarks.map(b => {
+        const isSafe = b.actual === b.expected && b.lostUpdates === 0;
+        return [
+          `"${b.name.replace(/"/g, '""')}"`,
+          b.mode === 'mutex' ? 'Mutex' : 'No Lock',
+          b.threadCount,
+          b.initCounter,
+          b.expected,
+          b.actual,
+          b.lostUpdates,
+          isSafe ? 'SYNC_SAFE' : 'LOST_UPDATE'
+        ].join(',');
+      });
+      const csv = `\uFEFF${headers.join(',')}\n${rows.join('\n')}`;
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: csv,
+          contentType: 'text/csv',
+          encoding: 'UTF-8',
+          filename: 'task2-sync-benchmarks.csv'
+        });
+      } else {
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'task2-sync-benchmarks.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    // ==============================
+    // Producer-Consumer Extension
+    // ==============================
+    function setPcMode(mode) {
+      appState.pc.mode = mode;
+      pcReset();
+    }
+
+    function setPcCapacity(capStr) {
+      const cap = parseInt(capStr, 10);
+      appState.pc.capacity = (cap >= 3 && cap <= 6) ? cap : 4;
+      pcReset();
+    }
+
+    function pcReset() {
+      if (pcBurstTimer !== null) {
+        clearInterval(pcBurstTimer);
+        pcBurstTimer = null;
+      }
+      const cap = appState.pc.capacity;
+      appState.pc.buffer = initFreshPcBuffer(cap);
+      appState.pc.inIdx = 0;
+      appState.pc.outIdx = 0;
+      appState.pc.count = 0;
+      appState.pc.nextItemId = 101;
+      appState.pc.anomalyCount = 0;
+      appState.pc.producerState = 'IDLE';
+      appState.pc.consumerState = 'IDLE';
+      appState.pc.logs = [{
+        text: `緩衝區重置完成（容量 N = ${cap}，模式：${appState.pc.mode === 'safe' ? 'Mutex + Semaphore' : '無鎖競態'}）。`,
+        type: 'ok'
+      }];
+      renderPc();
+      saveAppState();
+    }
+
+    function pcPushLog(text, type) {
+      appState.pc.logs.unshift({ text, type });
+      if (appState.pc.logs.length > 7) {
+        appState.pc.logs.length = 7;
+      }
+    }
+
+    function pcProduce() {
+      const pc = appState.pc;
+      const cap = pc.capacity;
+      if (pc.mode === 'safe') {
+        if (pc.count >= cap) {
+          pc.producerState = 'BLOCKED (Full)';
+          pcPushLog(`Producer 執行 wait(empty) → empty = 0，緩衝區已滿，安全阻塞等待 Consumer 消費。`, 'warn');
+          renderPc();
+          saveAppState();
+          return;
+        }
+        const itemLabel = `#${pc.nextItemId++}`;
+        pc.buffer[pc.inIdx] = { item: itemLabel, corrupted: false };
+        const usedIdx = pc.inIdx;
+        pc.inIdx = (pc.inIdx + 1) % cap;
+        pc.count += 1;
+        pc.producerState = `PRODUCED ${itemLabel}`;
+        if (pc.consumerState.startsWith('BLOCKED')) {
+          pc.consumerState = 'READY (Woken)';
+        }
+        pcPushLog(`Producer 取得 mutex，寫入 ${itemLabel} 至 Slot[${usedIdx}]，執行 signal(full)。`, 'ok');
+      } else {
+        // Unsafe mode: blindly writes to inIdx
+        const slot = pc.buffer[pc.inIdx];
+        const itemLabel = `#${pc.nextItemId++}`;
+        const usedIdx = pc.inIdx;
+        if (slot.item !== null) {
+          pc.anomalyCount += 1;
+          const lostItem = slot.item;
+          pc.buffer[usedIdx] = { item: itemLabel, corrupted: true };
+          pc.inIdx = (pc.inIdx + 1) % cap;
+          pc.producerState = `OVERFLOW`;
+          pcPushLog(`Buffer Overflow！無鎖狀態下 Producer 將 ${itemLabel} 強行寫入 Slot[${usedIdx}]，覆寫未消費項目 ${lostItem}！`, 'err');
+        } else {
+          pc.buffer[usedIdx] = { item: itemLabel, corrupted: false };
+          pc.inIdx = (pc.inIdx + 1) % cap;
+          pc.count = pc.buffer.filter(s => s.item !== null).length;
+          pc.producerState = `PRODUCED ${itemLabel}`;
+          pcPushLog(`Producer 無鎖寫入 ${itemLabel} 至 Slot[${usedIdx}]。`, 'ok');
+        }
+      }
+      renderPc();
+      saveAppState();
+    }
+
+    function pcConsume() {
+      const pc = appState.pc;
+      const cap = pc.capacity;
+      if (pc.mode === 'safe') {
+        if (pc.count <= 0) {
+          pc.consumerState = 'BLOCKED (Empty)';
+          pcPushLog(`Consumer 執行 wait(full) → full = 0，緩衝區為空，安全阻塞等待 Producer 生產。`, 'warn');
+          renderPc();
+          saveAppState();
+          return;
+        }
+        const usedIdx = pc.outIdx;
+        const itemLabel = pc.buffer[usedIdx].item;
+        pc.buffer[usedIdx] = { item: null, corrupted: false };
+        pc.outIdx = (pc.outIdx + 1) % cap;
+        pc.count -= 1;
+        pc.consumerState = `CONSUMED ${itemLabel}`;
+        if (pc.producerState.startsWith('BLOCKED')) {
+          pc.producerState = 'READY (Woken)';
+        }
+        pcPushLog(`Consumer 取得 mutex，自 Slot[${usedIdx}] 取出 ${itemLabel}，執行 signal(empty)。`, 'ok');
+      } else {
+        const usedIdx = pc.outIdx;
+        const slot = pc.buffer[usedIdx];
+        if (slot.item === null) {
+          pc.anomalyCount += 1;
+          pc.buffer[usedIdx] = { item: null, corrupted: true };
+          pc.outIdx = (pc.outIdx + 1) % cap;
+          pc.consumerState = `UNDERFLOW`;
+          pcPushLog(`Buffer Underflow！無鎖狀態下 Consumer 讀取空槽 Slot[${usedIdx}]（讀到無效垃圾值）！`, 'err');
+        } else {
+          const itemLabel = slot.item;
+          pc.buffer[usedIdx] = { item: null, corrupted: false };
+          pc.outIdx = (pc.outIdx + 1) % cap;
+          pc.count = pc.buffer.filter(s => s.item !== null).length;
+          pc.consumerState = `CONSUMED ${itemLabel}`;
+          pcPushLog(`Consumer 無鎖取出 Slot[${usedIdx}] 之 ${itemLabel}。`, 'ok');
+        }
+      }
+      renderPc();
+      saveAppState();
+    }
+
+    function pcRunBurst() {
+      if (pcBurstTimer !== null) {
+        clearInterval(pcBurstTimer);
+        pcBurstTimer = null;
+      }
+      let stepsLeft = 10;
+      pcBurstTimer = setInterval(() => {
+        if (stepsLeft <= 0) {
+          clearInterval(pcBurstTimer);
+          pcBurstTimer = null;
+          return;
+        }
+        stepsLeft -= 1;
+        if (Math.random() < 0.55) {
+          pcProduce();
+        } else {
+          pcConsume();
+        }
+      }, 280);
+    }
+
+    // ==============================
+    // Rendering
+    // ==============================
+    function renderAll() {
+      renderControlsSummary();
+      renderStage();
+      renderBenchmarks();
+      renderTrace();
+      renderPc();
+    }
+
+    function renderControlsSummary() {
+      const btnNoLock = document.getElementById('btn-mode-nolock');
+      const btnMutex = document.getElementById('btn-mode-mutex');
+      if (btnNoLock) btnNoLock.setAttribute('aria-pressed', appState.mode === 'nolock' ? 'true' : 'false');
+      if (btnMutex) btnMutex.setAttribute('aria-pressed', appState.mode === 'mutex' ? 'true' : 'false');
+
+      const summary = document.getElementById('summary-controls');
+      if (summary) {
+        const modeTxt = appState.mode === 'mutex' ? 'Mutex 鎖模式' : '無鎖模式';
+        summary.textContent = `${modeTxt} · ${appState.threadCount} Threads · 初值 ${appState.initCounter} · Δ=${appState.delta}`;
+      }
+
+      const speedDisp = document.getElementById('speed-display');
+      const speedSlider = document.getElementById('slider-speed');
+      if (speedDisp) speedDisp.textContent = `${appState.speedMs} ms`;
+      if (speedSlider) speedSlider.value = String(appState.speedMs);
+    }
+
+    function renderStage() {
+      const expected = getExpectedFinalCounter();
+      const done = allThreadsDone();
+      const hasLost = appState.lostUpdates > 0 || (done && appState.counter !== expected);
+
+      const dispCounter = document.getElementById('display-counter');
+      const dispWriteVer = document.getElementById('display-write-ver');
+      const dispExpected = document.getElementById('display-expected');
+      const dispLost = document.getElementById('display-lost-count');
+      const badgeCounter = document.getElementById('badge-counter-status');
+      const summaryStage = document.getElementById('summary-stage');
+
+      if (dispCounter) dispCounter.textContent = String(appState.counter);
+      if (dispWriteVer) dispWriteVer.textContent = `write_seq #${appState.writeVersion}`;
+      if (dispExpected) dispExpected.textContent = String(expected);
+      if (dispLost) dispLost.textContent = String(appState.lostUpdates);
+
+      if (badgeCounter) {
+        badgeCounter.className = 'status-chip';
+        if (hasLost) {
+          badgeCounter.classList.add('danger');
+          badgeCounter.textContent = `LOST UPDATE`;
+        } else if (done) {
+          badgeCounter.classList.add('safe');
+          badgeCounter.textContent = `結果正確`;
+        } else if (appState.tick > 0) {
+          badgeCounter.classList.add('cyan');
+          badgeCounter.textContent = `執行中`;
+        } else {
+          badgeCounter.textContent = `就緒`;
+        }
+      }
+
+      if (summaryStage) {
+        summaryStage.className = 'accordion-summary-chip';
+        if (hasLost) {
+          summaryStage.classList.add('is-danger');
+          summaryStage.textContent = `counter = ${appState.counter} (期望 ${expected}) · 偵測到 Lost Update`;
+        } else if (done) {
+          summaryStage.classList.add('is-safe');
+          summaryStage.textContent = `counter = ${appState.counter} · 同步驗證正確`;
+        } else if (appState.mutexOwner) {
+          summaryStage.classList.add('is-warn');
+          summaryStage.textContent = `counter = ${appState.counter} · Mutex 持有者 ${appState.mutexOwner}`;
+        } else {
+          summaryStage.textContent = `counter = ${appState.counter} · Tick ${appState.tick}`;
+        }
+      }
+
+      // Mutex card
+      const badgeMutexMode = document.getElementById('badge-mutex-mode');
+      const mutexBox = document.getElementById('mutex-icon-box');
+      const mutexSvg = document.getElementById('mutex-svg');
+      const dispOwner = document.getElementById('display-mutex-owner');
+      const dispMutexDesc = document.getElementById('display-mutex-desc');
+
+      if (appState.mode === 'nolock') {
+        if (badgeMutexMode) { badgeMutexMode.className = 'status-chip danger'; badgeMutexMode.textContent = `停用中`; }
+        if (mutexBox) { mutexBox.className = 'lock-icon-box is-disabled'; }
+        if (mutexSvg) {
+          mutexSvg.innerHTML = `<circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>`;
+        }
+        if (dispOwner) dispOwner.textContent = `無互斥保護（No Lock）`;
+        if (dispMutexDesc) dispMutexDesc.textContent = `多個 Thread 可同時進入 Critical Section`;
+      } else if (appState.mutexOwner) {
+        if (badgeMutexMode) { badgeMutexMode.className = 'status-chip warn'; badgeMutexMode.textContent = `LOCKED`; }
+        if (mutexBox) { mutexBox.className = 'lock-icon-box is-locked'; }
+        if (mutexSvg) {
+          mutexSvg.innerHTML = `<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path>`;
+        }
+        if (dispOwner) dispOwner.textContent = `鎖持有者：${appState.mutexOwner}`;
+        if (dispMutexDesc) dispMutexDesc.textContent = `Critical Section 已鎖定，其他 Thread 將排入佇列`;
+      } else {
+        if (badgeMutexMode) { badgeMutexMode.className = 'status-chip safe'; badgeMutexMode.textContent = `UNLOCKED`; }
+        if (mutexBox) { mutexBox.className = 'lock-icon-box is-unlocked'; }
+        if (mutexSvg) {
+          mutexSvg.innerHTML = `<rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path>`;
+        }
+        if (dispOwner) dispOwner.textContent = `Mutex 空閒（可用）`;
+        if (dispMutexDesc) dispMutexDesc.textContent = `下一個執行 LOCK 的 Thread 將取得控制權`;
+      }
+
+      // Wait Queue
+      const badgeQueueLen = document.getElementById('badge-queue-len');
+      const dispWaitQueue = document.getElementById('display-wait-queue');
+      if (badgeQueueLen) {
+        badgeQueueLen.className = appState.waitQueue.length > 0 ? 'status-chip warn' : 'status-chip';
+        badgeQueueLen.textContent = `${appState.waitQueue.length} waiting`;
+      }
+      if (dispWaitQueue) {
+        if (appState.waitQueue.length === 0) {
+          dispWaitQueue.innerHTML = `<span class="inline-note">佇列淨空 — 無阻塞執行緒</span>`;
+        } else {
+          dispWaitQueue.innerHTML = appState.waitQueue.map((tid, idx) =>
+            `<span class="queue-pill">#${idx + 1} ${tid} (BLOCKED)</span>`
+          ).join('');
+        }
+      }
+
+      // Diagnostic Banner
+      const diagBanner = document.getElementById('diagnostic-banner');
+      const diagText = document.getElementById('diagnostic-text');
+      if (diagBanner) {
+        diagBanner.className = 'diagnostic-banner';
+        if (appState.diagnostic.tone === 'error') diagBanner.classList.add('is-error');
+        else if (appState.diagnostic.tone === 'safe') diagBanner.classList.add('is-safe');
+        else if (appState.diagnostic.tone === 'warn') diagBanner.classList.add('is-warn');
+      }
+      if (diagText) diagText.textContent = appState.diagnostic.text;
+
+      // Thread Cards
+      const container = document.getElementById('threads-container');
+      if (!container) return;
+
+      container.innerHTML = appState.threads.map(thread => {
+        const isActive = appState.lastTouchedThread === thread.id;
+        let statusClass = 'cyan';
+        let statusLabel = thread.status;
+        if (thread.status === 'BLOCKED') { statusClass = 'warn'; statusLabel = `BLOCKED`; }
+        else if (thread.status === 'DONE') { statusClass = 'safe'; statusLabel = `DONE`; }
+        else if (thread.status === 'READY') { statusClass = ''; statusLabel = `READY`; }
+
+        const nextOp = thread.pc < thread.ops.length ? thread.ops[thread.pc] : null;
+        let btnLabel = `執行 ${thread.id} 下一步 (${nextOp})`;
+        let btnDisabled = '';
+        if (thread.status === 'BLOCKED') {
+          btnLabel = `等待 Mutex 釋放中 (BLOCKED)`;
+          btnDisabled = 'disabled';
+        } else if (thread.status === 'DONE') {
+          btnLabel = `${thread.id} 執行完畢 (DONE)`;
+          btnDisabled = 'disabled';
+        }
+
+        const regMarkup = thread.reg === null
+          ? `<span class="reg-val is-empty">尚未 LOAD</span>`
+          : `<span class="reg-val">${thread.reg}</span>`;
+
+        const opsHtml = thread.ops.map((opName, idx) => {
+          const isCs = (opName === 'LOAD' || opName === 'ADD' || opName === 'STORE');
+          let cls = 'op-item';
+          if (isCs) cls += ' is-cs';
+          if (idx < thread.pc) cls += ' is-done';
+          else if (idx === thread.pc) cls += (thread.status === 'BLOCKED' ? ' is-blocked' : ' is-current');
+
+          let opDesc = '';
+          if (opName === 'LOCK') opDesc = `acquire(mutex)`;
+          else if (opName === 'LOAD') opDesc = `reg ← counter`;
+          else if (opName === 'ADD') opDesc = `reg ← reg + ${appState.delta}`;
+          else if (opName === 'STORE') opDesc = `counter ← reg`;
+          else if (opName === 'UNLOCK') opDesc = `release(mutex)`;
+
+          const pointer = idx === thread.pc ? '▶ ' : (idx < thread.pc ? '✓ ' : '· ');
+
+          return `
+            <li class="${cls}">
+              <span>${pointer}${opName}</span>
+              <span class="op-tag">${opDesc}</span>
+            </li>
+          `;
+        }).join('');
+
+        return `
+          <article class="thread-card ${isActive ? 'is-active-step' : ''}" data-thread="${thread.id}">
+            <div>
+              <div class="thread-head" style="margin-bottom: var(--space-md);">
+                <h3 class="thread-name">
+                  <span class="thread-dot" aria-hidden="true"></span>
+                  <span>Thread ${thread.id}</span>
+                </h3>
+                <span class="status-chip ${statusClass}">${statusLabel}</span>
+              </div>
+
+              <div class="reg-box" style="margin-bottom: var(--space-md);">
+                <span class="field-label">LOCAL REGISTER (reg)</span>
+                ${regMarkup}
+              </div>
+
+              <ul class="op-list" aria-label="${thread.id} 微指令序列">
+                ${opsHtml}
+              </ul>
+            </div>
+
+            <button type="button" class="btn btn-primary" style="width: 100%;" ${btnDisabled} onclick="stepThread('${thread.id}')">
+              ${btnLabel}
+            </button>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderBenchmarks() {
+      const summary = document.getElementById('summary-benchmarks');
+      if (summary) {
+        summary.textContent = `${appState.benchmarks.length} 筆對照紀錄`;
+      }
+
+      const tbody = document.getElementById('benchmarks-tbody');
+      if (tbody) {
+        tbody.innerHTML = appState.benchmarks.map(b => {
+          const isSafe = b.actual === b.expected && b.lostUpdates === 0;
+          const badge = isSafe
+            ? `<span class="status-chip safe">SYNC SAFE</span>`
+            : `<span class="status-chip danger">LOST UPDATE</span>`;
+          const modeTxt = b.mode === 'mutex' ? 'Mutex 鎖' : '無鎖模式';
+          const tag = b.isReference ? ` <span class="op-tag">(參考基準)</span>` : '';
+          return `
+            <tr>
+              <td>${b.name}${tag}</td>
+              <td>${modeTxt}</td>
+              <td class="num-cell">${b.threadCount}</td>
+              <td class="num-cell">${b.initCounter}</td>
+              <td class="num-cell">${b.expected}</td>
+              <td class="num-cell"><strong>${b.actual}</strong></td>
+              <td class="num-cell">${b.lostUpdates}</td>
+              <td>${badge}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      renderBenchmarksChart();
+    }
+
+    function renderBenchmarksChart() {
+      const svg = document.getElementById('benchmark-svg');
+      if (!svg) return;
+      const items = appState.benchmarks.slice(-5); // Show latest 5 runs cleanly
+      const maxVal = Math.max(2, ...items.map(i => Math.max(Math.abs(i.expected), Math.abs(i.actual))));
+      const rowHeight = 30;
+      const topPad = 10;
+      const totalHeight = Math.max(120, topPad + items.length * rowHeight + 10);
+      svg.setAttribute('viewBox', `0 0 720 ${totalHeight}`);
+      svg.setAttribute('height', String(totalHeight));
+
+      const labelWidth = 220;
+      const barMaxWidth = 420;
+
+      svg.innerHTML = items.map((item, idx) => {
+        const y = topPad + idx * rowHeight;
+        const isSafe = item.actual === item.expected && item.lostUpdates === 0;
+        const expW = Math.max(6, (Math.max(0, item.expected) / maxVal) * barMaxWidth);
+        const actW = Math.max(6, (Math.max(0, item.actual) / maxVal) * barMaxWidth);
+        const actFill = isSafe ? 'var(--tertiary)' : 'var(--error)';
+        const shortName = item.name.length > 22 ? `${item.name.slice(0, 22)}…` : item.name;
+
+        return `
+          <g>
+            <text x="4" y="${y + 16}" fill="var(--on-surface-variant)" font-family="var(--font-label)" font-size="11">${shortName}</text>
+            <rect x="${labelWidth}" y="${y + 3}" width="${expW}" height="8" rx="2" fill="var(--data-1)" opacity="0.65"></rect>
+            <rect x="${labelWidth}" y="${y + 14}" width="${actW}" height="8" rx="2" fill="${actFill}"></rect>
+            <text x="${labelWidth + Math.max(expW, actW) + 10}" y="${y + 17}" fill="var(--on-surface)" font-family="var(--font-label)" font-size="11">期望 ${item.expected} / 實際 ${item.actual}</text>
+          </g>
+        `;
+      }).join('');
+    }
+
+    function renderTrace() {
+      const summary = document.getElementById('summary-trace');
+      if (summary) summary.textContent = `${appState.trace.length} 步指令`;
+
+      const swimlane = document.getElementById('swimlane-container');
+      if (swimlane) {
+        if (appState.trace.length === 0) {
+          swimlane.innerHTML = `<p class="inline-note">尚未執行微指令。開始執行後，此處將顯示各 Thread 在每個 Tick 的交錯序列。</p>`;
+        } else {
+          const rowsHtml = appState.threads.map(t => {
+            const cells = appState.trace.map(step => {
+              if (step.threadId !== t.id) {
+                return `<span class="swim-cell is-empty">·</span>`;
+              }
+              let cls = 'swim-cell';
+              if (step.isLostEvent) cls += ' is-lost-cell';
+              else if (step.isBlockedEvent) cls += ' is-blocked-cell';
+              else if (step.isCsEvent) cls += ' is-cs-cell';
+              return `<span class="${cls}" title="Tick ${step.tick}: ${step.op}">#${step.tick} ${step.op}</span>`;
+            }).join('');
+            return `
+              <div class="swimlane-row">
+                <span class="swimlane-label">${t.id}</span>
+                <div class="swimlane-cells">${cells}</div>
+              </div>
+            `;
+          }).join('');
+          swimlane.innerHTML = rowsHtml;
+        }
+      }
+
+      const tbody = document.getElementById('trace-tbody');
+      if (!tbody) return;
+      if (appState.trace.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--on-surface-variant);">尚無執行紀錄 — 請先於舞台執行微指令</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = appState.trace.map(step => {
+        const regTxt = step.regValue === null ? '—' : String(step.regValue);
+        const opChip = step.isLostEvent
+          ? `<span class="status-chip danger">${step.op}</span>`
+          : (step.isBlockedEvent
+            ? `<span class="status-chip warn">${step.op} (BLOCKED)</span>`
+            : `<span class="status-chip cyan">${step.op}</span>`);
+        return `
+          <tr>
+            <td class="num-cell">${step.tick}</td>
+            <td><strong>${step.threadId}</strong></td>
+            <td>${opChip}</td>
+            <td class="num-cell">${step.beforeCounter}</td>
+            <td class="num-cell">${regTxt}</td>
+            <td class="num-cell"><strong>${step.afterCounter}</strong></td>
+            <td style="font-family: var(--font-label); font-size: 0.78rem;">${step.mutexSnapshot}</td>
+            <td>${step.note}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderPc() {
+      const pc = appState.pc;
+      const btnSafe = document.getElementById('pc-mode-safe');
+      const btnUnsafe = document.getElementById('pc-mode-unsafe');
+      const capSelect = document.getElementById('pc-capacity-select');
+      if (btnSafe) btnSafe.setAttribute('aria-pressed', pc.mode === 'safe' ? 'true' : 'false');
+      if (btnUnsafe) btnUnsafe.setAttribute('aria-pressed', pc.mode === 'unsafe' ? 'true' : 'false');
+      if (capSelect) capSelect.value = String(pc.capacity);
+
+      const summaryPc = document.getElementById('summary-pc');
+      if (summaryPc) {
+        summaryPc.className = 'accordion-summary-chip';
+        if (pc.anomalyCount > 0) {
+          summaryPc.classList.add('is-danger');
+          summaryPc.textContent = `無鎖競態 · 異常 ${pc.anomalyCount} 次 · Buffer ${pc.count}/${pc.capacity}`;
+        } else {
+          summaryPc.classList.add(pc.mode === 'safe' ? 'is-safe' : 'is-warn');
+          summaryPc.textContent = `${pc.mode === 'safe' ? 'Mutex + Semaphore' : '無鎖競態'} · Buffer ${pc.count}/${pc.capacity}`;
+        }
+      }
+
+      const emptyVal = Math.max(0, pc.capacity - pc.count);
+      const semEmptyEl = document.getElementById('pc-sem-empty');
+      const semFullEl = document.getElementById('pc-sem-full');
+      const countEl = document.getElementById('pc-count-val');
+      const capEl = document.getElementById('pc-cap-val');
+      const anomalyEl = document.getElementById('pc-anomaly-val');
+      const prodEl = document.getElementById('pc-prod-state');
+      const consEl = document.getElementById('pc-cons-state');
+      const statusBadge = document.getElementById('pc-status-badge');
+
+      if (semEmptyEl) semEmptyEl.textContent = pc.mode === 'safe' ? String(emptyVal) : '停用';
+      if (semFullEl) semFullEl.textContent = pc.mode === 'safe' ? String(pc.count) : '停用';
+      if (countEl) countEl.textContent = String(pc.count);
+      if (capEl) capEl.textContent = String(pc.capacity);
+      if (anomalyEl) anomalyEl.textContent = String(pc.anomalyCount);
+      if (prodEl) prodEl.textContent = pc.producerState;
+      if (consEl) consEl.textContent = pc.consumerState;
+
+      if (statusBadge) {
+        statusBadge.className = 'status-chip';
+        if (pc.anomalyCount > 0) {
+          statusBadge.classList.add('danger');
+          statusBadge.textContent = `偵測到異常 (${pc.anomalyCount})`;
+        } else if (pc.mode === 'safe') {
+          statusBadge.classList.add('safe');
+          statusBadge.textContent = `同步保護中`;
+        } else {
+          statusBadge.classList.add('warn');
+          statusBadge.textContent = `無鎖風險`;
+        }
+      }
+
+      const slotsGrid = document.getElementById('pc-slots-grid');
+      if (slotsGrid) {
+        slotsGrid.innerHTML = pc.buffer.map((slot, idx) => {
+          let cls = 'pc-slot';
+          if (slot.corrupted) cls += ' is-corrupted';
+          else if (slot.item !== null) cls += ' is-filled';
+
+          const inBadge = idx === pc.inIdx ? `<span class="ptr-badge ptr-in">IN</span>` : '';
+          const outBadge = idx === pc.outIdx ? `<span class="ptr-badge ptr-out">OUT</span>` : '';
+
+          return `
+            <div class="${cls}">
+              <div class="data-label">
+                <span>Slot[${idx}]</span>
+              </div>
+              <div style="font-family: var(--font-label); font-size: 1rem; font-weight: 600;">
+                ${slot.item !== null ? slot.item : (slot.corrupted ? 'CORRUPT' : 'EMPTY')}
+              </div>
+              <div class="pc-slot-pointers">${inBadge}${outBadge}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const logList = document.getElementById('pc-log-list');
+      if (logList) {
+        logList.innerHTML = pc.logs.map(entry => {
+          const cls = entry.type === 'err' ? 'is-err' : (entry.type === 'ok' ? 'is-ok' : '');
+          return `<li class="${cls}">${entry.text}</li>`;
+        }).join('');
+      }
+    }
+
+    // ==============================
+    // Bootstrap
+    // ==============================
+    async function initApp() {
+      appState.threads = createFreshThreads(appState.threadCount, appState.mode);
+      appState.pc.buffer = initFreshPcBuffer(appState.pc.capacity);
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved) {
+            mergeRestoredState(saved);
+          }
+        } catch (err) {
+          // Proceed with fresh default state
+        }
+      }
+
+      syncParamInputsFromState();
+      Object.keys(appState.accordions).forEach(k => {
+        applyAccordionDom(k, Boolean(appState.accordions[k]));
+      });
+      renderAll();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
