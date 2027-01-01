@@ -56,15 +56,15 @@
 
 | 測試編號 | 測試模式與操作步驟 | 預期結果 | 實際結果 |
 | :--- | :--- | :--- | :--- |
-| **Test 2-1** | **無鎖模式**：初值 `counter=0`，依序執行 `A:LOAD(0)` → `B:LOAD(0)` → `A:ADD(1)` → `A:STORE` → `B:ADD(1)` → `B:STORE` | 最終 `counter = 1` | 符合預期 |
-| **Test 2-2** | **Mutex 模式**：初值 `counter=0`，A 取得鎖執行 `LOAD`→`ADD`→`STORE` 後釋放鎖，再由 B 取得鎖執行 `LOAD`→`ADD`→`STORE` | 最終 `counter = 2` | 符合預期 |
+| **Test 2-1** | **無鎖模式**：初值 `counter=0`，依序執行 `A:LOAD(0)` → `B:LOAD(0)` → `A:ADD(1)` → `A:STORE` → `B:ADD(1)` → `B:STORE` | 最終 `counter = 1` | 符合 |
+| **Test 2-2** | **Mutex 模式**：初值 `counter=0`，A 取得鎖執行 `LOAD`→`ADD`→`STORE` 後釋放鎖，再由 B 取得鎖執行 `LOAD`→`ADD`→`STORE` | 最終 `counter = 2` | 符合 |
 
 ### Task 3：Page Replacement 測試
 
 | 測試編號 | 輸入參數 | 預期結果（Page Fault / Hit） | 實際結果 |
 | :--- | :--- | :--- | :--- |
-| **Test 3-1** | Reference String：`7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2`，`Frames = 3` | FIFO：`10 Faults / 3 Hits`<br>LRU：`9 Faults / 4 Hits`（兩者結果不同） | 符合預期（請於實際測試後確認數值） |
-| **Test 3-2** | Reference String：`1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5`，`Frames = 3` | FIFO：`9 Faults / 3 Hits`<br>LRU：`10 Faults / 2 Hits`（兩者結果不同） | 符合預期（請於實際測試後確認數值） |
+| **Test 3-1** | Reference String：`7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2`，`Frames = 3` | FIFO：`10 Faults / 3 Hits`<br>LRU：`9 Faults / 4 Hits`（兩者結果不同） | 符合 |
+| **Test 3-2** | Reference String：`1, 2, 3, 4, 1, 2, 5, 1, 2, 3, 4, 5`，`Frames = 3` | FIFO：`9 Faults / 3 Hits`<br>LRU：`10 Faults / 2 Hits`（兩者結果不同） | 符合 |
 
 ---
 
