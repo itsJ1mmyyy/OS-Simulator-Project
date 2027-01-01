@@ -75,7 +75,7 @@ Operating System Lab
 - **使用工具**：Gemini Notebook（AI 輔助開發與文件撰寫）
 - **使用用途**：
   - 依據專題規格協助生成首頁與三個獨立模擬器的 HTML / CSS / JavaScript 互動介面架構。
-  - 設計可折疊面板排版與深色工程控制台視覺風格。
+  - 設計畫面排版與視覺風格。
   - 協助整理 `README.md` 結構與測試案例設計。
 - **自行修改與驗證內容**：
   - 調整專案目錄與檔案命名（將模擬器區分為 `cpu-scheduling.html`、`process-synchronization.html`、`page-replacement.html`），並修正首頁與各子頁間的相對路徑連結。
